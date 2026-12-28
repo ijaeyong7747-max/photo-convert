@@ -1,9 +1,10 @@
 """디스코드 noeul 봇 DM으로 gcube 서버를 켜고 끈다.  링크 열어 / 종료해 / 상태
 정해 둔 한 사람의 DM만 받고, 문장이 정확히 맞을 때만 움직인다."""
-import json, os, pathlib, re, subprocess, time, urllib.error, urllib.request, uuid
+import hashlib, json, os, pathlib, re, subprocess, time, urllib.error, urllib.request, uuid
 here = pathlib.Path(__file__).parent; HOME = pathlib.Path.home()
 C = json.loads(pathlib.Path(os.environ.get('BOT_CONFIG', here / 'config.json')).read_text()); STATE = pathlib.Path(os.environ.get('BOT_STATE', here / 'state.json'))
 API = os.environ.get('DISCORD_API', 'https://discord.com/api/v10'); GCUBE = os.environ.get('GCUBE_BIN', str(here / '.venv/bin/gcube')); TICK = float(os.environ.get('BOT_TICK', 4))
+OFF, UP = ('finished', 'idle'), ('starting', 'running')  # gcube 화면과 같은 단계 이름. 그 밖에 stopping, failed
 OPEN, STOP, STAT = {'링크열어', '링크열어줘'}, {'종료해', '종료해줘', '종료'}, {'상태'}
 IDLE, OPEN_LIMIT, STOP_LIMIT = 20 * 60, 40 * 60, 5 * 60
 
@@ -35,8 +36,13 @@ def gcube(*a):
     return r.stdout
 
 def look():
-    d = json.loads(gcube('describe', C['ser'])); d = d[0] if isinstance(d, list) else d
-    return d.get('state', ''), next((c['serviceUrl'].rstrip('/') for c in d.get('containers', []) if c.get('serviceUrl')), '')
+    """지금 단계와 주소. state 값은 장비를 잡는 동안 'open'으로 남아 있어 쓸 수 없고, 최근 작업(operations)을 봐야 한다."""
+    from gcube_cli.api.client import Client
+    from gcube_cli.api.workload import WorkloadAPI
+    from gcube_cli.commands.workload import _derive_phase
+    from gcube_cli.config.config import Config
+    c = Config.load(); w = WorkloadAPI(Client(base_url=c.platform_url, token=c.auth.access_token)).describe(C['ser'])
+    return _derive_phase(w)[0], next((x['serviceUrl'].rstrip('/') for x in w.container_array if x.get('serviceUrl')), '')
 
 def web(url, path, raw=False):
     try: r = urllib.request.urlopen(urllib.request.Request(url + path, headers={'X-Key': C['key'], 'User-Agent': 'gcube-control'}), timeout=60 if raw else 8).read(); return r if raw else r.decode()
@@ -70,18 +76,21 @@ class Bot:
     def open(s):
         st, url = look()
         if s.d['mode'] == 'opening': return s.say('이미 켜는 중입니다. 열리면 링크를 보내겠습니다.')
-        if st == 'deploy' and url and web(url, '/healthz') == 'ok':
+        if st in UP and url and web(url, '/healthz') == 'ok':
             s.d.update(mode='on', url=url, on=s.d['on'] or time.time(), nag=False); return s.say('이미 켜져 있습니다.\n' + s.link())
-        if st not in ('deploy', 'pending'): gcube('start', C['ser'], '--no-watch')
+        if st not in UP:
+            y = here / 'workload.yaml'; h = hashlib.sha256(y.read_bytes()).hexdigest() if y.exists() else ''
+            if h and h != s.d.get('applied'): gcube('update', C['ser'], '-f', str(y), '-y'); s.d['applied'] = h  # 꺼져 있을 때만 바꿀 수 있다
+            gcube('start', C['ser'], '--no-watch')
         s.d.update(mode='opening', t=time.time(), on=time.time(), url='', ready=False, nag=False)
         s.say(f"서버를 켭니다. 화면이 열리면 링크를 보내겠습니다.\n지금부터 시간당 {C['price']:,}P가 나갑니다.")
     def stop(s):
         st, _ = look()
-        if st == 'stopped': s.d.update(mode='idle', on=0); return s.say('이미 꺼져 있습니다.')
+        if st in OFF: s.d.update(mode='idle', on=0); return s.say('이미 꺼져 있습니다.')
         gcube('stop', C['ser'], '-y'); s.d.update(mode='stopping', t=time.time()); s.say('종료하는 중입니다.')
     def status(s):
-        st, url = look(); ko = {'deploy': '켜져 있습니다', 'pending': '켜는 중입니다', 'stopped': '꺼져 있습니다', 'error': '오류 상태입니다'}.get(st, f'상태: {st}')
-        s.say(ko + '.' + (f' ({s.cost()})' if st != 'stopped' and s.cost() else ''))
+        st, url = look(); ko = '꺼져 있습니다' if st in OFF else '켜는 중입니다' if st == 'starting' or s.d['mode'] == 'opening' else {'running': '켜져 있습니다', 'stopping': '종료하는 중입니다', 'failed': '오류 상태입니다'}.get(st, f'상태: {st}')
+        s.say(ko + '.' + (f' ({s.cost()})' if st not in OFF and s.cost() else ''))
 
     def hear(s):
         for m in sorted(rest('GET', f"/channels/{s.dm}/messages?limit=20&after={s.d['after']}"), key=lambda m: int(m['id'])):
@@ -96,9 +105,9 @@ class Bot:
         d, now = s.d, time.time()
         if d['mode'] == 'opening' and now - s.seen > 10 * TICK / 4:
             s.seen = now; st, url = look()
-            if st == 'deploy' and url and web(url, '/healthz') == 'ok':
+            if st in UP and url and web(url, '/healthz') == 'ok':
                 d.update(mode='on', url=url); s.say('화면이 열렸습니다. 이 링크로 들어가면 바로 로그인됩니다. 다른 사람에게 보내지 마세요.\n' + s.link() + '\n\n준비가 덜 됐어도 사진을 먼저 올려 두세요. 준비되는 대로 변환합니다. 화면을 닫으면 결과를 여기로 보냅니다.')
-            elif st in ('error', 'stopped') and now - d['t'] > 60 * TICK / 4: d.update(mode='idle'); s.say('서버가 켜지지 않았습니다. GPU 재고가 없을 때 이럴 수 있습니다. gcube 화면을 확인해 주세요.')
+            elif st in OFF + ('failed',) and now - d['t'] > 120 * TICK / 4: d.update(mode='idle'); s.say('서버가 켜지지 않았습니다. GPU 재고가 없을 때 이럴 수 있습니다. gcube 화면을 확인해 주세요.')
             elif now - d['t'] > OPEN_LIMIT: d.update(mode='on'); s.say("40분이 지나도 화면이 열리지 않습니다. 요금이 나가고 있으니 '종료해'를 보내 주세요.")
         elif d['mode'] == 'on' and d['url'] and now - s.seen > 15 * TICK / 4:
             s.seen = now
@@ -111,7 +120,7 @@ class Bot:
             elif j.get('idle', IDLE) < 60: d['nag'] = False
         elif d['mode'] == 'stopping' and now - s.seen > 5 * TICK / 4:
             s.seen = now; st, _ = look()
-            if st == 'stopped': c = s.cost(); d.update(mode='idle', on=0, url='', ready=False); s.say('종료됐습니다. 요금이 멈췄습니다.' + (f'\n이번 사용: {c} (추정)' if c else ''))
+            if st in OFF: c = s.cost(); d.update(mode='idle', on=0, url='', ready=False); s.say('종료됐습니다. 요금이 멈췄습니다.' + (f'\n이번 사용: {c} (추정)' if c else ''))
             elif now - d['t'] > STOP_LIMIT: d.update(mode='idle'); s.say('종료가 확인되지 않습니다. 요금이 나갈 수 있으니 gcube 화면에서 직접 확인해 주세요.')
         else: return
         s.save()

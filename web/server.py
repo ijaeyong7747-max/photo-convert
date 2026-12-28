@@ -158,7 +158,7 @@ def setup():
     def pip():
         while not BOOTED.exists(): time.sleep(.1)  # 화면 쪽 설치와 겹치지 않게
         once('프로그램 설치', cmd(f'python3 -m pip install -q --break-system-packages --root-user-action=ignore --disable-pip-version-check {UV} && python3 -m uv pip install --system --break-system-packages --no-deps --torch-backend cu126 -r {HERE}/lock.txt'))
-    jobs = [pip, lambda: once('기본 프로그램 설치', cmd('export DEBIAN_FRONTEND=noninteractive; apt-get update -qq -o Acquire::Retries=3 && apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 libgl1 libglib2.0-0 libegl1 libgles2')),
+    jobs = [pip, lambda: once('기본 프로그램 설치', cmd('export DEBIAN_FRONTEND=noninteractive; apt-get update -qq -o Acquire::Retries=3 && apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 gcc libc6-dev libgl1 libglib2.0-0 libegl1 libgles2')),
             lambda: once('ComfyUI 받기', lambda: unpack(SOURCE, COMFY)), lambda: once('노드 Comfyui-SynthidBypass', bypass)]
     jobs += [lambda n=n, r=r: once('노드 ' + n, lambda: unpack(r, nodes / n, SKIP.get(n, ()))) for n, r in PACKS.items()]
     errs = []
