@@ -1,0 +1,13 @@
+# 접속 키가 들어 있는 파일: 절대 올리지 않는다
+control/config.json
+control/workload.yaml
+control/state.json
+bot.env
+*.env
+# 다시 만들 수 있는 것
+control/.venv/
+__pycache__/
+.DS_Store
+
+# 지난번 서버 접속 주소(이미 없어진 서버)
+g.sh

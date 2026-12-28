@@ -1,0 +1,249 @@
+<title>사진 변환</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="휴대폰 크기의 사진 변환 도구 화면. 사진 한 장을 고르고 사진 속 글자를 적은 뒤 변환을 누르면, 사진이 점으로 풀렸다가 진행률에 맞춰 다시 선명해진다. 원본과 결과를 번갈아 보고 저장한다. Mobile image converter UI with a dot-grid progress effect.">
+<style>
+:root{color-scheme:light dark;
+--out:light-dark(#e9e9e7,#000);--bg:light-dark(#ffffff,#0e0e0f);--ink:light-dark(#111112,#f3f3f1);
+--sub:light-dark(#6a6a6c,#9b9b9d);--field:light-dark(#f1f1ef,#1d1d1f);--line:light-dark(#dededb,#2a2a2c);
+--dot:light-dark(#c4c4c1,#454548);--ok:light-dark(#1c8a4c,#4cc27f);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+:root{padding:0!important}
+body{margin:0;background:var(--out);color:var(--ink);font:400 1rem/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo","Noto Sans KR",sans-serif;display:flex;align-items:center;justify-content:center;gap:2.5rem;-webkit-font-smoothing:antialiased;word-break:keep-all}
+.phone{position:relative;width:26.875rem;height:min(56rem,calc(100% - 3rem));background:var(--bg);border-radius:2.25rem;outline:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden;flex:none}
+header{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.5rem .75rem;flex:none}
+h1{font-size:1.0625rem;font-weight:600;margin:0;letter-spacing:-.01em}
+.srv{display:flex;align-items:center;gap:.4375rem;margin:0;font-size:.8125rem;color:var(--sub)}
+.srv i{width:.4375rem;height:.4375rem;border-radius:50%;background:var(--ok)}
+.srv.wait i{background:none;box-shadow:inset 0 0 0 1.5px var(--sub)}.srv.bad i{background:var(--bad)}
+.stage{position:relative;flex:1;margin:0 1rem;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.can-zoom{cursor:zoom-in}.zoomed{cursor:grab}
+.chip{position:absolute;left:50%;transform:translateX(-50%);bottom:.75rem;padding:.3125rem .75rem;border-radius:1rem;background:var(--bg);color:var(--ink);font-size:.8125rem;white-space:nowrap;transition:opacity .25s;pointer-events:none}
+.chip.off{opacity:0}
+.panel{flex:none;height:12.5rem;padding:1.125rem 1.5rem calc(1.375rem + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;justify-content:flex-end;box-sizing:content-box}
+.view{display:flex;flex-direction:column;gap:.875rem;height:100%;justify-content:flex-end;animation:in .28s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(.375rem)}}
+.view p{margin:0}
+.lead{font-size:1.375rem;font-weight:600;letter-spacing:-.02em;line-height:1.3}
+.note{font-size:.875rem;color:var(--sub);line-height:1.45}
+.row{display:flex;gap:.5rem}
+button,.btn{font:inherit;font-weight:600;color:var(--ink);background:var(--field);border:0;border-radius:.9375rem;height:3.25rem;padding:0 1.125rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .12s,opacity .2s;white-space:nowrap}
+button:active,.btn:active{transform:scale(.985)}
+.main{background:var(--ink);color:var(--bg);flex:1}
+.bare{background:none;color:var(--sub);font-weight:500}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+input[type=file]:focus-visible+.btn{outline:2px solid var(--ink);outline-offset:2px}
+label.f{display:block;font-size:.875rem;font-weight:600}
+input.t{display:block;width:100%;height:3rem;margin-top:.4375rem;border:0;border-radius:.8125rem;background:var(--field);color:var(--ink);font:inherit;padding:0 .9375rem;user-select:text;-webkit-user-select:text}
+input.t::placeholder{color:var(--sub);opacity:1}
+.count{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
+.pct{font-size:4rem;line-height:.9;font-weight:500;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin:0}
+.pct small{font-size:1.5rem;letter-spacing:0;margin-left:.1875rem;font-weight:500;color:var(--sub)}
+.left{font-size:.875rem;color:var(--sub);font-variant-numeric:tabular-nums;padding-bottom:.25rem}
+.now{font-size:1rem;font-weight:500}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.foot button{height:2.75rem;padding:0 1rem;font-size:.9375rem;font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border-radius:.8125rem;padding:.1875rem;position:relative}
+.seg button{height:2.375rem;background:none;border-radius:.6875rem;font-size:.9375rem;font-weight:500;color:var(--sub);z-index:1}
+.seg button[aria-pressed=true]{color:var(--ink);font-weight:600}
+.seg::before{content:"";position:absolute;inset:.1875rem 50% .1875rem .1875rem;border-radius:.6875rem;background:var(--bg);transition:transform .22s cubic-bezier(.3,.7,.2,1)}
+.seg.b::before{transform:translateX(100%)}
+.toast{position:absolute;left:1.5rem;right:1.5rem;bottom:14.5rem;background:var(--ink);color:var(--bg);border-radius:.8125rem;padding:.75rem 1rem;font-size:.875rem;text-align:center;opacity:0;transform:translateY(.375rem);transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.demo{width:11rem;display:flex;flex-direction:column;gap:.25rem;font-size:.875rem;flex:none}
+.demo b{font-weight:600;margin-bottom:.375rem}.demo span{color:var(--sub);font-size:.8125rem;margin-top:.75rem;line-height:1.45}
+.demo button{height:2.75rem;justify-content:flex-start;background:none;font-weight:500;font-size:.9375rem;padding:0 .75rem;border-radius:.6875rem;color:var(--sub);flex:none}
+.demo button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+@media(max-width:44rem){
+body{flex-direction:column;gap:0;background:var(--bg)}
+.phone{width:100%;height:auto;flex:1;border-radius:0;outline:0}
+header{padding-top:calc(1rem + env(safe-area-inset-top,0px))}
+.demo{order:-1;width:100%;flex-direction:row;overflow-x:auto;gap:.125rem;padding:calc(.375rem + env(safe-area-inset-top,0px)) .75rem .375rem;background:var(--out)}
+.demo~.phone header,.demo+.phone header{padding-top:1rem}
+.demo b,.demo span{display:none}.demo button{height:2.5rem;font-size:.875rem;white-space:nowrap}
+.has-demo header{padding-top:1rem}}
+@media(max-width:44rem) and (max-height:42rem){.panel{height:11.5rem;padding-top:.75rem}.pct{font-size:3.25rem}}
+@media(prefers-reduced-motion:reduce){.view{animation:none}.seg::before,.toast,button{transition:none}}
+</style>
+
+<main class="phone" id="phone">
+  <header><h1>사진 변환</h1><p class="srv wait" id="srv"><i></i><span>연결 중</span></p></header>
+  <div class="stage" id="stage"><canvas id="cv" aria-hidden="true"></canvas><img id="flat" alt="" hidden><div class="chip off" id="chip"></div></div>
+  <section class="panel" id="panel"></section>
+  <div class="toast" id="toast" role="status"></div>
+  <input type="file" id="file" accept="image/*" aria-label="사진 선택">
+</main>
+<script>/*DEMO_DATA*/</script>
+<script>
+{
+const $=i=>document.getElementById(i),DEMO=window.DEMO||null,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),wait=ms=>new Promise(r=>setTimeout(r,ms)),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+
+/* ───────── 점 화면: 빈 화면·준비·변환·완성을 하나의 격자로 그린다 ───────── */
+const VS='#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const FS=`#version 300 es
+precision highp float;
+uniform vec2 R,G;uniform vec4 B;uniform vec3 Z,DOT,INK;uniform float T,P1,P2,S,HA,UC,V,RAD,WA,WC;uniform sampler2D A,C;out vec4 o;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float sw(float p,float d){return clamp((p*1.3-d)/.3,0.,1.);}
+float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+vec3 pick(vec2 u,float cells,float c){float la=max(0.,log2(WA/cells)),lc=max(0.,log2(WC/cells));
+ return mix(textureLod(A,u,la).rgb,textureLod(C,u,lc).rgb,c);}
+vec4 cell(vec2 q,float n,float c,float l){
+ vec2 g=G*exp2(n),id=floor(q*g),f=fract(q*g)-.5,m=(id+.5)/g;float px=B.z/g.x;
+ vec2 k=floor(m*G);float w=n2(k*.21+vec2(T*.32,-T*.21))*.65+n2(k*.55-vec2(T*.5,T*.16))*.35;
+ float a,r,hs;
+ if(n<.5){hs=mix(.1,.46,smoothstep(.22,.78,w));r=hs;}else if(n<1.5){hs=.43;r=.2;}else if(n<2.5){hs=.47;r=.1;}else{hs=.6;r=0.;}
+ hs*=S;r=min(r,hs);
+ a=n>2.5&&S>.99?1.:1.-smoothstep(-.7/px,.7/px,box(f,vec2(hs),r));
+ vec3 col=HA>.5?pick(m,g.x,c):mix(DOT,INK,l);
+ if(HA>.5&&n<3.5)col*=1.+(h(id+floor(T*3.))-.5)*.07;
+ return vec4(col,a);}
+void main(){
+ vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=(px-B.xy)/B.zw;
+ float e=box(px-B.xy-B.zw*.5,B.zw*.5,RAD),mask=1.-smoothstep(-.75,.75,e);
+ if(mask<=0.){o=vec4(0);return;}
+ q=clamp(q,vec2(0),vec2(.99999));vec2 k=floor(q*G);
+ float d=clamp(.62*(k.y+.5)/G.y+.38*n2(k*.33+7.),0.,1.),l1=sw(P1,d),l2=HA>.5?sw(P2,d):0.;
+ float c=UC>.5?smoothstep(0.,.35,l2):0.;vec4 r;
+ if(l2>=1.){vec2 u=Z.xy+(q-.5)/Z.z;r=vec4(mix(texture(A,u).rgb,texture(C,u).rgb,UC>.5?V:0.),1.);}
+ else{float lv=HA>.5?(l2>0.?3.+3.*l2:3.*l1):l1*1.;float n=floor(lv),f=smoothstep(.2,.8,lv-n);
+  vec4 x=cell(q,n,c,l1),y=cell(q,min(n+1.,6.),c,l1);r=vec4(mix(x.rgb*x.a,y.rgb*y.a,f),mix(x.a,y.a,f));r.rgb/=max(r.a,.0001);}
+ o=vec4(r.rgb*r.a*mask,r.a*mask);}`;
+const E={p1:0,p2:0,s:1,uc:0,v:1,zx:.5,zy:.5,z:1},cv=$('cv'),stage=$('stage');
+let gl=null,U={},tex={},rect=[0,0,1,1],grid=[1,1],ratio=0,has=0,live=true,dirty=true,DPR=1,t0=performance.now(),tw=new Map(),tick=null;
+try{gl=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false})}catch(e){}
+if(gl){
+  const sh=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
+  try{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const a=gl.getAttribLocation(p,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+    for(const k of 'R G B Z DOT INK T P1 P2 S HA UC V RAD WA WC A C'.split(' '))U[k]=gl.getUniformLocation(p,k);
+    ['A','C'].forEach((k,i)=>{tex[k]={t:gl.createTexture(),w:1};gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[k].t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));gl.uniform1i(U[k],i)});
+  }catch(e){console.error(e);gl=null}
+}
+if(!gl){cv.hidden=true}
+function upload(k,im){ if(!gl){$('flat').src=im.src;$('flat').hidden=false;return}
+  const m=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*m);c.height=Math.round(im.naturalHeight*m);
+  const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(im,0,0,c.width,c.height);
+  gl.activeTexture(gl.TEXTURE0+(k==='A'?0:1));gl.bindTexture(gl.TEXTURE_2D,tex[k].t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);tex[k].w=c.width;dirty=true}
+function fit(){DPR=Math.min(2,devicePixelRatio||1);const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+  const cw=Math.round(W*DPR),ch=Math.round(H*DPR);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
+  let w=W,h=H;if(ratio){w=Math.min(W,H*ratio);h=w/ratio}
+  rect=[(W-w)/2,(H-h)/2,w,h];const c=W/21;grid=[Math.max(6,Math.round(w/c)),Math.max(6,Math.round(h/c))];dirty=true}
+const rgb=v=>{const c=document.createElement('canvas').getContext('2d');const s=document.createElement('i');s.style.color='var('+v+')';$('phone').append(s);c.fillStyle=getComputedStyle(s).color;s.remove();c.fillRect(0,0,1,1);const d=c.getImageData(0,0,1,1).data;return [d[0]/255,d[1]/255,d[2]/255]};
+let cDot=[.8,.8,.8],cInk=[.1,.1,.1];const paint=()=>{cDot=rgb('--dot');cInk=rgb('--ink');dirty=true};
+const out=x=>1-Math.pow(1-x,3),io=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+function to(k,v,ms,ease=out){return new Promise(res=>{const old=tw.get(k);if(old)old.res();tw.set(k,{a:E[k],b:v,s:performance.now(),ms:calm?Math.min(ms,160):ms,ease,res})})}
+const stop=()=>{for(const x of tw.values())x.res();tw.clear()};
+function frame(now){requestAnimationFrame(frame);
+  for(const [k,x] of tw){const p=clamp((now-x.s)/x.ms,0,1);E[k]=x.a+(x.b-x.a)*x.ease(p);dirty=true;if(p>=1){tw.delete(k);x.res()}}
+  if(tick)tick(now);if(!gl||document.hidden||!(live||dirty))return;dirty=false;
+  gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform2f(U.R,cv.width,cv.height);gl.uniform2f(U.G,...grid);gl.uniform4f(U.B,...rect.map(v=>v*DPR));gl.uniform3f(U.Z,E.zx,E.zy,E.z);gl.uniform3f(U.DOT,...cDot);gl.uniform3f(U.INK,...cInk);
+  gl.uniform1f(U.T,calm?4:(now-t0)/1000);for(const [u,k] of [['P1','p1'],['P2','p2'],['S','s'],['UC','uc'],['V','v']])gl.uniform1f(U[u],E[k]);
+  gl.uniform1f(U.HA,has);gl.uniform1f(U.RAD,(ratio?16:0)*DPR);gl.uniform1f(U.WA,tex.A.w);gl.uniform1f(U.WC,tex.C.w);gl.drawArrays(gl.TRIANGLES,0,3)}
+new ResizeObserver(fit).observe(stage);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+const themeWatch=new MutationObserver(paint);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
+/* ───────── 서버 연결 ───────── */
+let key='';try{const m=location.hash.match(/^#k=([\w-]+)/);if(m){localStorage.setItem('k',m[1]);history.replaceState(null,'',location.pathname)}key=localStorage.getItem('k')||''}catch(e){}
+class Fail extends Error{}
+const call=async(u,o={})=>{let r;try{r=await fetch(u,{...o,headers:{'X-Key':key,...(o.headers||{})}})}catch(e){throw new Fail('서버에 연결할 수 없습니다. 디스코드에서 상태를 확인해 주세요.')}
+  if(r.status===401)throw Object.assign(new Fail('접속 키가 맞지 않습니다.'),{lock:true});if(!r.ok){let m='';try{m=(await r.json()).error}catch(e){}throw new Fail(m||'서버에서 오류가 났습니다.')}return r};
+const real={
+  state:async()=>(await call('api/state')).json(),
+  convert:async(file,text,on)=>{const f=new FormData();f.append('image',file,'photo');f.append('text',text);on({pct:0,stage:'사진 올리는 중',eta:null});
+    const {id}=await(await call('api/convert',{method:'POST',body:f})).json();real.id=id;let miss=0;
+    for(;;){await wait(600);if(real.id!==id)return null;let j;try{j=await(await call('api/jobs/'+id)).json();miss=0}catch(e){if(++miss>20)throw e;continue}
+      if(j.state==='error')throw new Fail(j.error||'변환하지 못했습니다.');if(j.state==='done'){on({pct:100,stage:'완성',eta:0});const blob=await(await call('api/jobs/'+id+'/result')).blob();return {url:URL.createObjectURL(blob),blob,sec:j.sec}}on(j)}},
+  cancel:()=>{const id=real.id;real.id=null;if(id)call('api/jobs/'+id,{method:'DELETE'}).catch(()=>{})}};
+const demo={run:0,own:null,state:async()=>({ready:true}),
+  convert:async(file,text,on)=>{const me=++demo.run,T=13,s=performance.now();const at=[[0,0,'사진 올리는 중'],[.7,4,'사진 읽는 중'],[2.6,16,'다시 그리는 중'],[4.4,31,''],[4.7,33,''],[6.2,46,''],[6.5,48,''],[8,61,''],[8.3,63,''],[9.9,76,'마무리하는 중'],[13,100,'']];
+    for(;;){await wait(120);if(demo.run!==me)return null;const t=(performance.now()-s)/1000;if(t>=T)break;let i=at.findIndex(a=>a[0]>t);const a=at[i-1],b=at[i];let st='';for(const x of at)if(x[0]<=t&&x[2])st=x[2];on({pct:a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]),stage:st,eta:Math.ceil(T-t)})}
+    on({pct:100,stage:'완성',eta:0});return {url:demo.own||DEMO.photos[demo.i].after,sec:T}},
+  cancel:()=>{demo.run++},i:0};
+const api=DEMO?demo:real;
+
+/* ───────── 화면 상태 ───────── */
+let st='',photo=null,file=null,result=null,text='',shown=0,goal=0,busy=0;
+const panel=$('panel'),chip=s=>{$('chip').textContent=s||$('chip').textContent;$('chip').classList.toggle('off',!s)};
+const srv=(c,s)=>{$('srv').className='srv '+c;$('srv').lastChild.textContent=s};
+let toastT;const toast=s=>{$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2600)};
+const count=(label,foot)=>`<div class="count"><p class="pct"><span id="pct">0</span><small>%</small></p><p class="left" id="left"></p></div><div class="foot"><p class="now" id="now" aria-live="polite">${label}</p>${foot||''}</div>`;
+const V={
+  boot:()=>count('서버를 켜는 중','')+'<p class="note">준비가 끝나면 이 화면이 자동으로 바뀝니다.</p>',
+  empty:()=>'<p class="lead">변환할 사진을 골라 주세요</p><p class="note">긴 쪽이 2048px보다 크면 줄여서 변환합니다.</p><div class="row"><label for="file" class="btn main" id="pick">사진 선택</label></div>',
+  ready:()=>`<label class="f" for="txt">사진 속 글자<input class="t" id="txt" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="없으면 비워 두세요" value="${esc(text)}"></label><div class="row"><label for="file" class="btn">사진 바꾸기</label><button class="main" id="go">변환</button></div>`,
+  work:()=>count('준비하는 중','<button id="stop">취소</button>'),
+  done:()=>'<div class="seg b" id="seg"><button id="sA" aria-pressed="false">원본</button><button id="sC" aria-pressed="true">결과</button></div><p class="note">사진을 누르면 확대됩니다. 글자가 맞는지 확인해 주세요.</p><div class="row"><label for="file" class="btn">새 사진</label><button id="again">다시</button><button class="main" id="save">저장</button></div>',
+  fail:m=>`<p class="lead">변환하지 못했습니다</p><p class="note">${esc(m)}</p><div class="row"><label for="file" class="btn">사진 바꾸기</label><button class="main" id="go">다시 시도</button></div>`,
+  lock:m=>`<label class="f" for="pw">접속 키<input class="t" id="pw" type="password" autocomplete="current-password" placeholder="디스코드로 받은 링크를 열면 자동 입력됩니다"></label><p class="note">${esc(m||'')}</p><div class="row"><button class="main" id="unlock">들어가기</button></div>`};
+function show(s,m){st=s;panel.innerHTML='<div class="view">'+V[s](m)+'</div>';live=s==='empty'||s==='boot'||s==='work'||s==='lock';dirty=true;
+  stage.classList.toggle('can-zoom',s==='ready'||s==='done');if(s!=='done')unzoom();if(s!=='work')document.title='사진 변환';if(s!=='work'&&s!=='boot')chip('');
+  if(DEMO)document.querySelectorAll('.demo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===s))}
+const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(new Fail('열 수 없는 사진입니다. JPG나 PNG로 올려 주세요.'));i.src=u});
+const reset=()=>{busy++;stop();tick=null;api.cancel()};
+
+async function empty(){reset();if(has){await to('s',0,220)}photo=result=null;has=0;ratio=0;fit();Object.assign(E,{p1:0,p2:0,uc:0,s:0});show('empty');to('s',1,500)}
+async function setPhoto(im,f,fast){reset();const me=busy;photo=im;file=f;result=null;if(!fast)await to('s',0,200);if(me!==busy)return;
+  upload('A',im);has=1;ratio=im.naturalWidth/im.naturalHeight;fit();Object.assign(E,{p1:0,p2:0,uc:0,v:1,s:0});show('ready');live=true;
+  to('s',1,320);await wait(calm?0:180);if(me!==busy)return;to('p1',1,700,io);await wait(calm?0:420);if(me!==busy)return;await to('p2',1,800,io);if(me===busy)live=false}
+function meter(label){shown=0;goal=0;tick=()=>{shown+=(goal-shown)*(goal>=100?.16:.07);if(goal-shown<.2)shown=goal;const n=$('pct');if(n){const v=Math.floor(shown);if(n.textContent!==''+v){n.textContent=v;if(st==='work')document.title=v+'% · 사진 변환'}}if(!tw.has('p1')&&!tw.has('p2'))E.p1=shown/100}}
+async function convert(){reset();const me=busy;if(result){E.uc=0;result=null}show('work');meter();if(gl){(async()=>{await to('p2',0,650,io)})();setTimeout(()=>me===busy&&to('p1',0,650,io),calm?0:300)}
+  const t=performance.now();try{
+    const r=await api.convert(file,text,j=>{if(me!==busy)return;goal=Math.max(goal,j.pct);if(j.stage&&$('now').textContent!==j.stage)$('now').textContent=j.stage;$('left').textContent=j.eta==null?'':j.eta>0?'약 '+j.eta+'초 남음':''});
+    if(!r||me!==busy)return;const im=await load(r.url);if(me!==busy)return;result={im,url:r.url,blob:r.blob};goal=100;while(shown<99.5&&me===busy)await wait(40);if(me!==busy)return;
+    tick=null;upload('C',im);E.uc=1;E.v=1;to('p1',1,300);await to('p2',1,1500,io);if(me!==busy)return;show('done');chip(Math.round(r.sec||(performance.now()-t)/1000)+'초 걸렸습니다');setTimeout(()=>st==='done'&&me===busy&&chip(''),2200)
+  }catch(e){if(me!==busy)return;tick=null;to('p1',1,400);to('p2',1,700);e.lock?lock(e.message):show('fail',e instanceof Fail?e.message:'예상하지 못한 오류입니다. 다시 시도해 주세요.');if(!(e instanceof Fail))console.error(e)}}
+async function cancel(){reset();show('ready');live=true;const me=busy;to('p1',1,450);await to('p2',1,800,io);if(me===busy)live=false}
+async function boot(first){reset();const me=busy;photo=null;has=0;ratio=0;fit();Object.assign(E,{p1:0,p2:0,s:1});srv('wait','준비 중');show('boot');meter();
+  for(;me===busy;){let j=first;first=null;if(!j)try{j=await api.state()}catch(e){if(e.lock)return lock(e.message);j={ready:false,pct:goal,stage:'연결을 다시 확인하는 중'}}
+    if(me!==busy)return;if(j.ready){srv('','준비됨');return empty()}goal=Math.max(goal,j.pct||0);$('now').textContent=j.stage||'서버를 켜는 중';$('left').textContent=j.eta?'약 '+(j.eta>90?Math.round(j.eta/60)+'분':j.eta+'초')+' 남음':'';await wait(1500)}}
+function lock(m){reset();srv('bad','잠김');show('lock',m)}
+async function start(){try{const j=await api.state();if(j.ready){srv('','준비됨');empty()}else boot(j)}catch(e){e.lock?lock(key?e.message:''):boot({ready:false,pct:0,stage:'서버에 연결하는 중'})}}
+
+/* 확대: 한 번 누르면 그 자리를 크게, 끌면 이동, 다시 누르면 원래대로 */
+function unzoom(){stage.classList.remove('zoomed');if(E.z!==1){to('z',1,240);to('zx',.5,240);to('zy',.5,240)}}
+let dg=null;const keep=(v,z)=>clamp(v,.5/z,1-.5/z);
+stage.addEventListener('pointerdown',e=>{if(!photo||!(st==='done'||st==='ready'))return;dg={x:e.clientX,y:e.clientY,zx:E.zx,zy:E.zy,m:0};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',e=>{if(!dg)return;const dx=e.clientX-dg.x,dy=e.clientY-dg.y;dg.m=Math.max(dg.m,Math.hypot(dx,dy));if(E.z>1.01&&dg.m>4){tw.delete('zx');tw.delete('zy');E.zx=keep(dg.zx-dx/rect[2]/E.z,E.z);E.zy=keep(dg.zy-dy/rect[3]/E.z,E.z);dirty=true}});
+stage.addEventListener('pointerup',e=>{const d=dg;dg=null;if(!d||d.m>6)return;if(E.z>1.01)return unzoom();const b=stage.getBoundingClientRect(),x=(e.clientX-b.left-rect[0])/rect[2],y=(e.clientY-b.top-rect[1])/rect[3];if(x<0||x>1||y<0||y>1)return;const z=3;stage.classList.add('zoomed');to('z',z,280);to('zx',keep(x+(.5-x)/z,z),280);to('zy',keep(y+(.5-y)/z,z),280)});
+stage.addEventListener('pointercancel',()=>dg=null);
+
+async function save(){if(DEMO)return toast('미리보기 화면이라 저장은 되지 않습니다.');
+  const f=new File([result.blob],'변환_'+(file&&file.name?file.name.replace(/\.\w+$/,''):'사진')+'.png',{type:'image/png'});
+  try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f]});
+    const a=document.createElement('a');a.href=result.url;a.download=f.name;a.click()}catch(e){if(e.name!=='AbortError')toast('저장하지 못했습니다. 다시 눌러 주세요.')}}
+const side=c=>{$('sA').setAttribute('aria-pressed',!c);$('sC').setAttribute('aria-pressed',c);$('seg').classList.toggle('b',c);to('v',c?1:0,180)};
+panel.addEventListener('click',e=>{const id=e.target.id;if(id==='go'||id==='again'){if($('txt'))text=$('txt').value.trim();convert()}else if(id==='stop')cancel();else if(id==='save')save();else if(id==='sA')side(false);else if(id==='sC')side(true);else if(id==='unlock'){key=$('pw').value.trim();try{localStorage.setItem('k',key)}catch(_){}start()}});
+panel.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='txt')$('go').click();if(e.target.id==='pw')$('unlock').click()}});
+panel.addEventListener('input',e=>{if(e.target.id==='txt')text=e.target.value.trim()});
+async function take(f){if(!f)return;if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|heic)$/i.test(f.name))return toast('사진 파일만 올릴 수 있습니다.');if(f.size>30e6)return toast('30MB보다 작은 사진을 올려 주세요.');
+  try{const u=URL.createObjectURL(f),im=await load(u);if(DEMO){demo.own=u;text=''}setPhoto(im,f)}catch(e){toast(e.message)}}
+$('file').addEventListener('change',e=>{take(e.target.files[0]);e.target.value=''});
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(st!=='work'&&st!=='boot'&&st!=='lock')take(e.dataTransfer.files[0])});
+
+paint();fit();requestAnimationFrame(frame);
+if(!DEMO)start();
+else{ /* 미리보기 전용: 서버 없이 화면만 넘겨 본다 */
+  const box=document.createElement('nav');box.className='demo';box.setAttribute('aria-label','미리보기 화면 고르기');document.body.classList.add('has-demo');
+  box.innerHTML='<b>미리보기</b>'+[['boot','서버 준비 중'],['empty','첫 화면'],['ready','사진 고른 뒤'],['work','변환 중'],['done','완료'],['fail','오류']].map(x=>`<button data-s="${x[0]}">${x[1]}</button>`).join('')+'<button id="nextP">다른 예시 사진</button><span>서버 없이 화면만 보여 주는 미리보기입니다. 예시 결과는 서버에서 실제로 변환한 사진입니다.</span>';
+  document.body.append(box);
+  const sample=async()=>{const p=DEMO.photos[demo.i];demo.own=null;text=p.text;return load(p.before)};
+  const go=async s=>{srv('','준비됨');if(s==='boot'){let p=0;const b=demo.state;demo.state=async()=>(p+=p<30?6:9,p>=100?{ready:true}:{ready:false,pct:p,eta:Math.round((100-p)*4.2),stage:p<18?'기본 프로그램 설치 중':p<72?'모델 내려받는 중':'모델 올리는 중'});boot();return}
+    if(s==='empty')return empty();const im=await sample();if(s==='ready')return setPhoto(im,{name:'예시'});
+    reset();const me=busy;photo=im;file={name:'예시'};upload('A',im);has=1;ratio=im.naturalWidth/im.naturalHeight;fit();Object.assign(E,{p1:1,p2:1,uc:0,v:1,s:1});
+    if(s==='work')return convert();if(s==='fail')return show('fail','서버가 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.');
+    const r=await load(DEMO.photos[demo.i].after);if(me!==busy)return;result={im:r,url:r.src};upload('C',r);E.uc=1;show('done')};
+  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='nextP'){demo.i=(demo.i+1)%DEMO.photos.length;go(['ready','work','done'].includes(st)?st:'ready')}else go(b.dataset.s)});
+  window.__go=go;srv('','준비됨');go((location.hash.match(/^#(boot|empty|ready|work|done|fail)$/)||[])[1]||'empty')}
+}
+</script>
