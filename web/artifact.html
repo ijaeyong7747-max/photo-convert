@@ -1,6 +1,6 @@
 <title>사진 변환</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="휴대폰 크기의 사진 변환 도구 화면. 사진 한 장을 고르고 사진 속 글자를 적은 뒤 변환을 누르면, 사진이 물감처럼 풀려 흐르거나 입자로 흩어졌다가, 진행률에 맞춰 다시 모인다. 원본과 결과를 번갈아 보고 저장한다. Mobile image converter UI with a random paint-flow or particle progress effect.">
+<meta name="claude:search" content="휴대폰 크기의 사진 변환 도구 화면. 사진 한 장을 고르고 변환을 누르면, 사진이 물감처럼 풀려 흐르거나 입자로 흩어졌다가, 진행률에 맞춰 다시 모인다. 원본과 결과를 번갈아 보고 저장한다. Mobile image converter UI with a random paint-flow or particle progress effect.">
 <style>
 :root{color-scheme:dark;--out:#1d1d1e;--bg:#0f0f10;--ink:#f4f4f2;--sub:#9c9c9e;--field:#212123;--line:#303032;--bad:#ff8a7d;padding:0!important;background:var(--bg)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -10,14 +10,8 @@ button,input,select{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;white-space:nowrap}
 :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .phone{position:relative;width:26.875rem;height:min(54rem,calc(100% - 3rem));background:var(--bg);border-radius:1.75rem;display:flex;flex-direction:column;overflow:hidden;flex:none}
-h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
-/* 위: 알릴 것이 있을 때만 한 줄 */
-header{display:flex;align-items:center;height:3rem;padding:0 1.25rem;flex:none;box-sizing:content-box}
-.srv{display:flex;align-items:center;gap:.5rem;margin:0;font-size:.875rem;color:var(--sub);font-variant-numeric:tabular-nums}
-.srv i{display:none;width:.4375rem;height:.4375rem;border-radius:50%;flex:none}
-.srv.wait i{display:block;box-shadow:inset 0 0 0 1.5px var(--sub)}.srv.bad i{display:block;background:var(--bad)}
-.txt{height:2.75rem;padding:0 .75rem;margin-right:-.75rem;font-size:.9375rem;font-weight:500}
-.txt:active{opacity:.55}
+/* 로고: 글자 윤곽(Host Grotesk, OFL)에 붙임표만 비켜 가는 선으로 그렸다. 글꼴 파일이 필요 없다 */
+h1{flex:none;margin:0;padding:1.125rem 1.25rem .75rem}h1 svg{display:block;height:1.25rem;width:auto}
 /* 가운데: 사진 */
 .stage{position:relative;flex:1;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
@@ -27,15 +21,15 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-ev
 .blank span{width:100%;aspect-ratio:4/3;max-height:100%;background:var(--field);display:grid;place-items:center;color:var(--sub)}
 .blank svg{width:2.25rem;height:2.25rem}
 .can-zoom{cursor:zoom-in}.zoomed{cursor:grab}
-/* 아래: 안내 두 줄, 왼쪽은 되돌아가는 단추, 오른쪽은 앞으로 가는 큰 단추. 어느 단계든 같은 자리 */
+/* 아래: 한 줄(서버 준비 중, 원본/결과, 오류일 때만 쓰고 자리는 늘 비워 둔다), 왼쪽은 되돌아가는 단추, 오른쪽은 앞으로 가는 큰 단추. 어느 단계든 같은 자리 */
 .panel{flex:none;padding:1rem 1.25rem calc(1.125rem + env(safe-area-inset-bottom,0px))}
-.info{min-height:3.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;animation:in .24s ease-out}
-.info.tall{flex-direction:column;align-items:stretch;gap:.875rem}
+.slot{min-height:2.875rem;margin-bottom:.875rem;display:flex;align-items:center;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.slot p{margin:0}
+.info{flex:1;display:flex;align-items:center;justify-content:space-between;gap:.75rem;animation:in .24s ease-out}.info:empty{display:none}
+.info.tall{flex-direction:column;align-items:stretch}
 @keyframes in{from{opacity:0}}
-.t{display:block}.t b{display:block;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em}
-.t small{display:block;font-size:.875rem;color:var(--sub);margin-top:.125rem}
-input.t2{width:8.5rem;flex:none;height:2.875rem;border:0;border-radius:.625rem;background:var(--field);padding:0 .75rem;text-align:center;font-weight:500;user-select:text;-webkit-user-select:text}
-.tall input.t2{width:100%;text-align:left}
+.txt{height:2.875rem;padding:0 1rem;border-radius:.75rem;background:#38383b;font-size:.9375rem;font-weight:600}.txt:active{opacity:.7}
+input.t2{width:100%;height:3.25rem;border:0;border-radius:.875rem;background:var(--field);padding:0 1rem;font-size:1rem;font-weight:500;user-select:text;-webkit-user-select:text}
 input.t2::placeholder{color:var(--sub);opacity:1;font-weight:400}
 .row{display:flex;gap:.5rem}
 .alt{flex:none;height:3.5rem;padding:0 1.125rem;border-radius:.875rem;background:#38383b;font-size:1.0625rem;font-weight:600;transition:transform .12s}.alt:active{transform:scale(.98)}
@@ -51,7 +45,7 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 .seg button[aria-pressed=true]{color:var(--ink)}
 .seg::before{content:"";position:absolute;inset:.1875rem 50% .1875rem .1875rem;border-radius:.5625rem;background:#3a3a3d;transition:transform .22s cubic-bezier(.3,.7,.2,1)}
 .seg.b::before{transform:translateX(100%)}
-.toast{position:absolute;left:1.25rem;right:1.25rem;bottom:calc(10rem + env(safe-area-inset-bottom,0px));background:#3a3a3d;color:var(--ink);border-radius:.75rem;padding:.75rem 1rem;font-size:.9375rem;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:absolute;left:1.25rem;right:1.25rem;bottom:calc(9rem + env(safe-area-inset-bottom,0px));background:#3a3a3d;color:var(--ink);border-radius:.75rem;padding:.75rem 1rem;font-size:.9375rem;text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .demo{width:12rem;display:flex;flex-direction:column;gap:.875rem;font-size:.875rem;color:var(--sub);flex:none}
 .demo label{display:block}.demo select,.demo button{display:block;width:100%;height:2.75rem;margin-top:.25rem;border:1px solid #3a3a3d;border-radius:.625rem;background:transparent;color:var(--ink);padding:0 .75rem;font-size:1rem;text-align:left}
@@ -60,19 +54,16 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events
 @media(max-width:44rem){
 body{flex-direction:column;gap:0;background:var(--bg)}
 .phone{width:100%;height:auto;flex:1;border-radius:0}
-header{padding-top:env(safe-area-inset-top,0px)}
-.has-demo header{padding-top:0}
+.phone{padding-top:env(safe-area-inset-top,0px)}.has-demo .phone{padding-top:0}
 .demo{order:-1;width:100%;flex-direction:row;align-items:center;gap:.5rem;background:#2b2b2d;padding:calc(.25rem + env(safe-area-inset-top,0px)) .75rem .25rem}
 .demo label{flex:1;font-size:0}.demo select,.demo button{margin:0;height:2.25rem;border:0;background:#3a3a3d;font-size:1rem;padding:0 .5rem}.demo button{width:auto;font-size:.875rem;padding:0 .75rem}.demo p{display:none}.demo label::after{bottom:.9375rem;right:.75rem}}
-@media(max-width:22.5rem){.info:not(.tall) input.t2{width:6.75rem}}
 @media(prefers-reduced-motion:reduce){.info,.lay b,.lay em{animation:none}.seg::before,.toast,.act{transition:none}}
 </style>
 
 <main class="phone" id="phone">
-  <h1>사진 변환</h1>
-  <header><p class="srv wait" id="srv" role="status"><i></i><span>연결 중</span></p></header>
+  <h1><svg role="img" aria-label="Synthid-Bypass" viewBox="0 -720 7233 950" fill="currentColor"><path d="M309 12Q260 12 212 -2Q164 -15 124 -44Q84 -74 58 -120Q31 -167 26 -232H146Q154 -181 180 -152Q205 -123 241 -111Q276 -100 311 -100Q350 -100 380 -112Q411 -124 428 -146Q446 -169 446 -199Q446 -230 429 -254Q412 -279 356 -289L237 -311Q151 -327 102 -380Q54 -432 54 -504Q54 -570 87 -616Q120 -662 176 -687Q232 -712 299 -712Q369 -712 425 -688Q481 -664 516 -615Q551 -565 558 -487H436Q430 -532 409 -557Q389 -581 361 -591Q332 -601 302 -601Q274 -601 244 -592Q214 -583 194 -563Q174 -542 174 -507Q174 -477 197 -453Q219 -430 269 -421L379 -401Q467 -385 517 -338Q568 -292 568 -203Q568 -150 546 -111Q523 -71 486 -44Q449 -16 403 -2Q357 12 309 12ZM586 220V117H692Q707 117 717 113Q727 110 736 98Q745 86 755 61L798 -32L791 25L575 -496H716L854 -149L998 -496H1136L872 106Q856 143 844 165Q831 188 819 200Q807 211 790 216Q774 220 748 220ZM1158 0V-496H1288V-421Q1312 -461 1354 -485Q1396 -508 1452 -508Q1545 -508 1595 -450Q1645 -391 1645 -279V0H1515V-267Q1515 -331 1490 -365Q1464 -398 1409 -398Q1356 -398 1322 -361Q1288 -323 1288 -256V0ZM1902 0Q1852 0 1818 -12Q1783 -23 1766 -57Q1749 -90 1749 -153V-387H1664V-496H1749V-629H1879V-496H2004V-387H1879V-169Q1879 -144 1884 -132Q1889 -119 1903 -115Q1917 -111 1941 -111H2001V0ZM2042 0V-720H2172V-421Q2196 -461 2239 -484Q2283 -508 2337 -508Q2429 -508 2479 -450Q2530 -391 2530 -279V0H2401V-267Q2401 -331 2376 -365Q2350 -398 2296 -398Q2242 -398 2207 -361Q2172 -323 2172 -256V0ZM2600 0V-496H2730V0ZM2603 -578V-704H2729V-578ZM3025 12Q2955 12 2899 -22Q2844 -56 2812 -115Q2780 -175 2780 -249Q2780 -324 2812 -382Q2844 -441 2900 -474Q2955 -508 3025 -508Q3081 -508 3123 -487Q3164 -466 3189 -429V-720H3319V0H3189V-71Q3166 -38 3127 -13Q3087 12 3025 12ZM3053 -101Q3094 -101 3125 -120Q3157 -139 3174 -173Q3192 -206 3192 -248Q3192 -291 3174 -324Q3157 -357 3125 -376Q3094 -395 3053 -395Q3013 -395 2981 -376Q2949 -357 2931 -324Q2913 -292 2913 -249Q2913 -206 2931 -173Q2949 -139 2981 -120Q3013 -101 3053 -101Z"/><path d="M3431 -134h125c148 0 122 -213 270 -213h125" fill="none" stroke="currentColor" stroke-width="122"/><path d="M4074 0V-700H4359Q4432 -700 4481 -677Q4531 -655 4557 -614Q4582 -574 4582 -520Q4582 -467 4559 -431Q4536 -395 4499 -376Q4461 -357 4417 -353L4433 -364Q4480 -363 4518 -339Q4555 -315 4577 -276Q4599 -237 4599 -191Q4599 -136 4572 -92Q4545 -49 4494 -24Q4442 0 4368 0ZM4204 -106H4349Q4405 -106 4436 -132Q4467 -158 4467 -206Q4467 -254 4435 -281Q4403 -309 4347 -309H4204ZM4204 -406H4339Q4392 -406 4421 -431Q4450 -456 4450 -501Q4450 -545 4422 -571Q4394 -596 4337 -596H4204ZM4618 220V117H4724Q4739 117 4749 113Q4759 110 4768 98Q4777 86 4787 61L4830 -32L4823 25L4607 -496H4748L4886 -149L5030 -496H5168L4904 106Q4888 143 4876 165Q4863 188 4851 200Q4839 211 4822 216Q4806 220 4780 220ZM5189 220V-496H5319V-425Q5343 -458 5382 -483Q5422 -508 5484 -508Q5554 -508 5609 -474Q5664 -440 5696 -381Q5728 -322 5728 -247Q5728 -173 5696 -114Q5664 -55 5609 -22Q5554 12 5484 12Q5428 12 5386 -9Q5345 -30 5319 -67V220ZM5455 -101Q5496 -101 5528 -120Q5560 -139 5578 -172Q5596 -205 5596 -247Q5596 -290 5578 -323Q5560 -357 5528 -376Q5496 -395 5455 -395Q5414 -395 5383 -376Q5351 -357 5334 -324Q5316 -291 5316 -248Q5316 -205 5334 -172Q5351 -139 5383 -120Q5414 -101 5455 -101ZM5938 12Q5882 12 5842 -8Q5801 -28 5780 -62Q5759 -96 5759 -137Q5759 -215 5815 -257Q5871 -300 5962 -300Q6005 -300 6036 -294Q6067 -288 6087 -281V-305Q6087 -357 6057 -381Q6028 -405 5981 -405Q5948 -405 5922 -392Q5896 -378 5889 -344H5766Q5772 -397 5802 -433Q5832 -470 5879 -489Q5925 -508 5981 -508Q6092 -508 6154 -455Q6217 -402 6217 -305V-193Q6217 -155 6221 -137Q6226 -119 6236 -114Q6246 -109 6263 -109H6267V0H6239Q6186 0 6151 -14Q6116 -28 6100 -69Q6075 -34 6034 -11Q5993 12 5938 12ZM5967 -87Q5999 -87 6022 -102Q6044 -116 6059 -141Q6074 -167 6080 -197Q6059 -203 6032 -209Q6004 -214 5976 -214Q5937 -214 5914 -197Q5890 -179 5890 -148Q5890 -121 5911 -104Q5931 -87 5967 -87ZM6519 12Q6421 12 6357 -34Q6294 -80 6286 -157H6419Q6426 -126 6454 -107Q6483 -88 6524 -88Q6567 -88 6590 -104Q6612 -120 6612 -143Q6612 -162 6596 -173Q6580 -184 6539 -189Q6524 -191 6500 -195Q6476 -199 6461 -202Q6420 -210 6386 -228Q6352 -246 6331 -276Q6311 -306 6311 -351Q6311 -417 6361 -463Q6410 -508 6505 -508Q6600 -508 6656 -466Q6712 -424 6719 -348H6593Q6590 -378 6565 -393Q6539 -408 6506 -408Q6467 -408 6446 -393Q6425 -379 6425 -358Q6425 -322 6491 -310Q6501 -309 6516 -307Q6532 -304 6549 -302Q6566 -299 6576 -297Q6605 -293 6633 -284Q6661 -275 6684 -259Q6706 -244 6720 -218Q6733 -192 6733 -154Q6733 -105 6708 -67Q6683 -30 6636 -9Q6588 12 6519 12ZM6987 12Q6889 12 6825 -34Q6762 -80 6754 -157H6887Q6894 -126 6922 -107Q6951 -88 6992 -88Q7035 -88 7058 -104Q7080 -120 7080 -143Q7080 -162 7064 -173Q7048 -184 7007 -189Q6992 -191 6968 -195Q6944 -199 6929 -202Q6888 -210 6854 -228Q6820 -246 6799 -276Q6779 -306 6779 -351Q6779 -417 6829 -463Q6878 -508 6973 -508Q7068 -508 7124 -466Q7180 -424 7187 -348H7061Q7058 -378 7033 -393Q7007 -408 6974 -408Q6935 -408 6914 -393Q6893 -379 6893 -358Q6893 -322 6959 -310Q6969 -309 6984 -307Q7000 -304 7017 -302Q7034 -299 7044 -297Q7073 -293 7101 -284Q7129 -275 7152 -259Q7174 -244 7188 -218Q7201 -192 7201 -154Q7201 -105 7176 -67Q7151 -30 7104 -9Q7056 12 6987 12Z"/></svg></h1>
   <div class="stage" id="stage"><label class="blank off" id="blank" for="file"><span><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 6v24M6 18h24"/></svg></span></label><canvas id="cv" aria-hidden="true"></canvas><img id="flat" alt="" hidden></div>
-  <section class="panel" id="panel"><div id="info"></div><div class="row"><button class="alt" id="alt" hidden></button><button class="act" id="act"><span class="lay"></span><span class="lay k" aria-hidden="true"></span></button></div></section>
+  <section class="panel" id="panel"><div class="slot"><p id="srv" role="status" hidden></p><div id="info" class="info"></div></div><div class="row"><button class="alt" id="alt" hidden></button><button class="act" id="act"><span class="lay"></span><span class="lay k" aria-hidden="true"></span></button></div></section>
   <div class="toast" id="toast" role="alert"></div>
   <input type="file" id="file" accept="image/*" aria-label="사진 선택" tabindex="-1">
 </main>
@@ -199,30 +190,30 @@ const demo={run:0,own:null,up:0,state:async()=>{const t=demo.up?(performance.now
 const api=DEMO?demo:real;
 
 /* ───────── 화면 상태 ─────────
-   어느 단계든 자리는 같다: 위 알림 한 줄(있을 때만), 아래 안내, 왼쪽 되돌아가는 단추, 오른쪽 앞으로 가는 단추.
+   설명 글은 두지 않는다. 어느 단계든 자리는 같다: 왼쪽 되돌아가는 단추, 오른쪽 앞으로 가는 단추.
    변환을 누르면 그 단추가 진행률 막대가 되고, 다 차면 저장 단추가 된다. */
-let photo=null,file=null,result=null,text='',saved=false,goal=0,busy=0;try{text=localStorage.getItem('t')||''}catch(e){}
+let photo=null,file=null,result=null,saved=false,goal=0,busy=0;
+const text='FLYMAX'; /* 팻말 글자. 지시문에 넣지 않으면 FEXMAX처럼 깨진다 */
 const panel=$('panel'),two=q=>$('act').querySelectorAll(q),put=(q,s)=>two(q).forEach(x=>{if(x.textContent!==s)x.textContent=s});
 const act=(a,b)=>two('.lay').forEach(x=>{x.innerHTML='<b></b>'+(b==null?'':'<em></em>');x.firstChild.textContent=a});
-let base=['wait','연결 중'],msg='',msgT;const line=()=>{const c='srv '+(msg?'':base[0]),s=msg||base[1],x=$('srv');if(x.className!==c)x.className=c;if(x.lastChild.textContent!==s)x.lastChild.textContent=s;x.hidden=!s};
-const srv=(c,s)=>{base=[c,s];line()},say=(s,next)=>{clearTimeout(msgT);msg=s;line();if(next!=null)msgT=setTimeout(()=>say(next),2600)};
+/* 서버가 준비 중일 때만 나오는 한 줄. 변환 중에는 남은 시간이 막대에 있으므로 뺀다 */
+let left='';const line=()=>{const x=$('srv'),s=prep&&['empty','ready','work'].includes(st)?'서버 준비 중'+(left&&st!=='work'?', '+left:''):'';x.hidden=!s;if(x.textContent!==s)x.textContent=s};
 let toastT;const toast=s=>{$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2800)};
-const T=(a,b,id='')=>`<span class="t"><b${id&&' id="'+id+'"'}>${esc(a)}</b><small id="sub">${esc(b||'')}</small></span>`;
 /* 서버가 아직 준비 중이면 prep에 진행 상황이 들어 있다. 그동안에도 사진은 올릴 수 있다 */
-let prep=null;const hint=()=>prep?'서버가 준비되는 동안 먼저 올려 둘 수 있습니다.':'긴 쪽이 2048px보다 크면 줄여서 변환합니다.';
+let prep=null;
 const about=s=>s>90?'약 '+Math.round(s/60)+'분':'약 '+s+'초';
-async function follow(j){prep=j;for(;prep;){if(j.failed){prep=null;srv('bad','서버 준비 실패');return}srv('wait','서버 준비 중'+(j.eta?', '+about(j.eta):''));await wait(DEMO?700:3000);try{j=await api.state()}catch(e){if(e.lock)return lock(e.message);continue}if(!prep)return;if(j.ready)break;prep=j}prep=null;srv('','');if(st!=='done')say('서버가 준비됐습니다','');if(st==='empty')$('sub').textContent=hint()}
+async function follow(j){prep=j;for(;prep;){if(j.failed){prep=null;return show('fail','서버를 준비하지 못했습니다.')}left=j.eta?about(j.eta):'';line();await wait(DEMO?700:3000);try{j=await api.state()}catch(e){if(e.lock)return lock(e.message);continue}if(!prep)return;if(j.ready)break;prep=j}prep=null;line()}
 /* 단계마다: 안내, 큰 단추, 왼쪽 단추 */
 const V={
-  boot:m=>[T('서버에 연결하지 못했습니다',m||'연결되면 자동으로 이어집니다.'),'연결 중',''],
-  empty:()=>[T('변환할 사진을 골라 주세요',hint()),'사진 고르기',''],
-  ready:()=>[`<label for="txt">${T('사진 속 글자','적으면 깨지지 않습니다')}</label><input class="t2" id="txt" maxlength="40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="없음" value="${esc(text)}">`,'변환','다른 사진'],
-  work:()=>[T('사진 올리는 중','화면을 닫아도 결과를 디스코드로 보냅니다.','now'),'0%','취소'],
-  done:()=>[`<div class="seg b" id="seg"><button id="sA" aria-pressed="false">원본</button><button id="sC" aria-pressed="true">결과</button></div><button class="txt" id="again">다시 변환</button>`,'저장','새 사진'],
-  fail:m=>[T('변환하지 못했습니다',m),'다시 시도','다른 사진'],
-  lock:m=>[T('접속 키가 필요합니다',m||'디스코드로 받은 링크로 열면 자동으로 들어갑니다.')+'<input class="t2" id="pw" type="password" autocomplete="current-password" aria-label="접속 키" placeholder="접속 키">','들어가기','']};
+  boot:()=>['서버에 연결하지 못했습니다','연결 중',''],
+  empty:()=>['','사진 고르기',''],
+  ready:()=>['','변환','다른 사진'],
+  work:()=>['','0%','취소'],
+  done:()=>['<div class="seg b" id="seg"><button id="sA" aria-pressed="false">원본</button><button id="sC" aria-pressed="true">결과</button></div><button class="txt" id="again">다시 변환</button>','저장','새 사진'],
+  fail:m=>[esc(m),'다시 시도','다른 사진'],
+  lock:m=>[(m?'<p>'+esc(m)+'</p>':'')+'<input class="t2" id="pw" type="password" autocomplete="current-password" aria-label="접속 키" placeholder="접속 키">','들어가기','']};
 function show(s,m){st=s;const [h,a,r]=V[s](m),x=document.createElement('div');x.id='info';x.className='info'+(s==='lock'?' tall':'');x.innerHTML=h;$('info').replaceWith(x);act(a,s==='work'?'':null);
-  $('act').classList.toggle('run',s==='work');$('act').disabled=s==='work'||s==='boot';$('alt').textContent=r;$('alt').hidden=!r;dirty=true;saved=false;say('');
+  $('act').classList.toggle('run',s==='work');$('act').disabled=s==='work'||s==='boot';$('alt').textContent=r;$('alt').hidden=!r;dirty=true;saved=false;line();
   $('blank').classList.toggle('off',!!photo||s==='lock'||s==='boot');stage.classList.toggle('can-zoom',s==='ready'||s==='done');if(s!=='done')unzoom();if(s!=='work')document.title='사진 변환';
   if(DEMO&&$('ds'))$('ds').value=s}
 /* 막대가 있던 만큼에서 이어서 단추로 채운다 */
@@ -238,18 +229,18 @@ async function setPhoto(im,f){reset();const me=busy;if(photo)await to('s',0,18);
 function meter(){goal=0;set({n:0});let g=-1;tick=()=>{if(goal!==g){g=goal;to('n',goal,goal>=100?7:2.4)}const v=Math.floor(clamp(E.n+.05,0,100))+'%';
   if(st==='work'){put('b',v);if(document.title!==v+' 사진 변환')document.title=v+' 사진 변환'}if(goal<100)E.o=FX[fx][1]*E.n/100}}
 async function convert(){reset();const me=busy;result=null;if(E.d<.05){fx=want??draw();fit()}show('work');if(wander===null)wander=0;meter();to('b',0,9);to('s',1,11);to('d',1,3.6);to('c',0,4);
-  const t=performance.now();try{
-    const r=await api.convert(file,text,j=>{if(me!==busy)return;goal=Math.max(goal,Math.min(99,j.pct));if(j.stage&&$('now').textContent!==j.stage)$('now').textContent=j.stage;put('em',j.eta>0?about(j.eta)+' 남음':'')});
+  try{
+    const r=await api.convert(file,text,j=>{if(me!==busy)return;goal=Math.max(goal,Math.min(99,j.pct));put('em',j.eta>0?about(j.eta)+' 남음':'')});
     if(!r||me!==busy)return;const im=await load(r.url);if(me!==busy)return;result={im,url:r.url,blob:r.blob};
-    if(E.c>0)set({c:0});upload('K',im);goal=100;put('em','');to('c',1,5);const v=performance.now();to('o',1,3);while((E.o<.92||E.n<99.9)&&me===busy)await wait(30);if(me!==busy)return;
-    set({b:1});show('done');to('d',0,6).then(()=>still(me));say(Math.round(r.sec||(v-t)/1000)+'초 걸렸습니다','사진을 누르면 확대됩니다')
+    if(E.c>0)set({c:0});upload('K',im);goal=100;put('em','');to('c',1,5);to('o',1,3);while((E.o<.92||E.n<99.9)&&me===busy)await wait(30);if(me!==busy)return;
+    set({b:1});show('done');to('d',0,6).then(()=>still(me))
   }catch(e){if(me!==busy)return;tick=null;to('d',0,5).then(()=>still(me));e.lock?lock(e.message):show('fail',e instanceof Fail?e.message:'예상하지 못한 오류입니다. 다시 시도해 주세요.');refill();if(!(e instanceof Fail))console.error(e)}}
 async function cancel(){reset();const me=busy;show('ready');refill();to('c',0,6);to('d',0,5).then(()=>still(me))}
-async function boot(first){reset();const me=busy;photo=null;set({s:0,d:0,o:0,c:0});srv('wait','연결 중');show('boot');
+async function boot(first){reset();const me=busy;photo=null;set({s:0,d:0,o:0,c:0});show('boot');
   for(;me===busy;){let j=first;first=null;if(!j)try{j=await api.state()}catch(e){if(e.lock)return lock(e.message);j={off:true}}
-    if(me!==busy)return;if(j.ready){srv('','');return empty()}if(!j.off){follow(j);return empty()}await wait(1500)}}
-function lock(m){reset();srv('bad','잠겨 있습니다');show('lock',m)}
-async function start(){try{const j=await api.state();if(j.ready)srv('','');else follow(j);empty()}catch(e){e.lock?lock(key?e.message:''):boot({off:true})}}
+    if(me!==busy)return;if(j.ready){return empty()}if(!j.off){follow(j);return empty()}await wait(1500)}}
+function lock(m){reset();show('lock',m)}
+async function start(){try{const j=await api.state();if(!j.ready)follow(j);empty()}catch(e){e.lock?lock(key?e.message:''):boot({off:true})}}
 
 /* 확대: 한 번 누르면 그 자리를 크게, 끌면 이동, 다시 누르면 원래대로 */
 function unzoom(){stage.classList.remove('zoomed');if(E.z!==1||sp.has('z')){to('z',1,14);to('zx',.5,14);to('zy',.5,14)}}
@@ -260,20 +251,19 @@ stage.addEventListener('pointerup',e=>{const d=dg;dg=null;if(!d||d.m>6)return;if
 stage.addEventListener('pointercancel',()=>dg=null);
 
 /* 저장이 끝나면 같은 단추가 다음 사진 고르기로 바뀐다 */
-const kept=()=>{saved=true;act('다음 사진 고르기');$('alt').textContent='다시 저장';say('저장했습니다')};
-async function save(){if(DEMO){kept();return say('미리보기라서 저장은 되지 않습니다')}
+const kept=()=>{saved=true;act('다음 사진 고르기');$('alt').textContent='다시 저장'};
+async function save(){if(DEMO)return kept();
   const f=new File([result.blob],'변환_'+(file&&file.name?file.name.replace(/\.\w+$/,''):'사진')+'.png',{type:'image/png'});
   try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
     else{const a=document.createElement('a');a.href=result.url;a.download=f.name;a.click()}kept()}catch(e){if(e.name!=='AbortError')toast('저장하지 못했습니다. 다시 눌러 주세요.')}}
 const side=c=>{$('sA').setAttribute('aria-pressed',!c);$('sC').setAttribute('aria-pressed',c);$('seg').classList.toggle('b',c);to('c',c?1:0,16)};
 const pick=()=>$('file').click(),unlock=()=>{key=$('pw').value.trim();try{localStorage.setItem('k',key)}catch(_){}start()};
-const DO={empty:pick,ready:()=>convert(),fail:()=>convert(),done:()=>saved?pick():save(),lock:unlock};
+const DO={empty:pick,ready:()=>convert(),fail:()=>photo?convert():start(),done:()=>saved?pick():save(),lock:unlock};
 $('act').addEventListener('click',()=>DO[st]&&DO[st]());$('alt').addEventListener('click',()=>st==='work'?cancel():saved?save():pick());
 panel.addEventListener('click',e=>{const id=e.target.id;if(id==='again')convert();else if(id==='sA')side(false);else if(id==='sC')side(true)});
-panel.addEventListener('keydown',e=>{if(e.key==='Enter'){if(e.target.id==='txt')e.target.blur();if(e.target.id==='pw')unlock()}});
-panel.addEventListener('input',e=>{if(e.target.id==='txt'){text=e.target.value.trim();if(!DEMO)try{localStorage.setItem('t',text)}catch(_){}}});
+panel.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pw')unlock()});
 async function take(f){if(!f)return;if(!/^image\//.test(f.type)&&!/\.(jpe?g|png|webp|heic)$/i.test(f.name))return toast('사진 파일만 올릴 수 있습니다.');if(f.size>30e6)return toast('30MB보다 작은 사진을 올려 주세요.');
-  try{const u=URL.createObjectURL(f),im=await load(u);if(DEMO){demo.own=u;text=''}setPhoto(im,f)}catch(e){toast(e.message)}}
+  try{const u=URL.createObjectURL(f),im=await load(u);if(DEMO){demo.own=u}setPhoto(im,f)}catch(e){toast(e.message)}}
 $('file').addEventListener('change',e=>{take(e.target.files[0]);e.target.value=''});
 addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();if(st!=='work'&&st!=='boot'&&st!=='lock')take(e.dataTransfer.files[0])});
 
@@ -283,14 +273,14 @@ else{ /* 미리보기 전용: 서버 없이 화면만 넘겨 본다 */
   const box=document.createElement('nav'),opt=a=>a.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');box.className='demo';box.setAttribute('aria-label','미리보기 조작');document.body.classList.add('has-demo');
   box.innerHTML='<label>볼 화면<select id="ds" aria-label="볼 화면">'+opt([['empty','첫 화면'],['ready','사진 고른 뒤'],['work','변환 중'],['done','완료'],['fail','오류'],['prep','서버 준비 중'],['lock','접속 키']])+'</select></label><label>기다리는 효과<select id="df" aria-label="기다리는 효과">'+opt([['','효과 랜덤'],['0','물감만'],['1','입자만']])+'</select></label><button id="nextP">다른 예시</button><p>서버 없이 화면만 보는 미리보기입니다. 이 줄은 실제 화면에는 나오지 않습니다.</p>';
   document.body.append(box);
-  const sample=async()=>{const p=DEMO.photos[demo.i];demo.own=null;text=p.text;return load(p.before)};
-  const go=async s=>{prep=null;demo.up=0;srv('','');if(s==='prep'){reset();photo=null;demo.up=performance.now();follow(await demo.state());return empty()}if(s==='lock'){reset();photo=null;set({s:0});return lock('')}
+  const sample=async()=>{const p=DEMO.photos[demo.i];demo.own=null;return load(p.before)};
+  const go=async s=>{prep=null;demo.up=0;if(s==='prep'){reset();photo=null;demo.up=performance.now();follow(await demo.state());return empty()}if(s==='lock'){reset();photo=null;set({s:0});return lock('')}
     if(s==='empty')return empty();const im=await sample();if(s==='ready')return setPhoto(im,{name:'예시'});
     reset();const me=busy;photo=im;file={name:'예시'};upload('A',im);ratio=im.naturalWidth/im.naturalHeight;wander=null;fit();set({d:0,o:0,c:0,s:1});
     if(s==='work')return convert();if(s==='fail')return show('fail','서버가 응답하지 않습니다.');
-    const r=await load(DEMO.photos[demo.i].after);if(me!==busy)return;result={im:r,url:r.src};upload('K',r);set({c:1,b:1});show('done');say('사진을 누르면 확대됩니다')};
+    const r=await load(DEMO.photos[demo.i].after);if(me!==busy)return;result={im:r,url:r.src};upload('K',r);set({c:1,b:1});show('done')};
   $('ds').addEventListener('change',e=>go(e.target.value));$('df').addEventListener('change',e=>{want=e.target.value===''?null:+e.target.value;go('work')});
   $('nextP').addEventListener('click',()=>{demo.i=(demo.i+1)%DEMO.photos.length;go(['ready','work','done'].includes(st)?st:'ready')});
-  window.__go=go;srv('','');go((location.hash.match(/^#(empty|ready|work|done|fail|prep|lock)$/)||[])[1]||'ready')}
+  window.__go=go;go((location.hash.match(/^#(empty|ready|work|done|fail|prep|lock)$/)||[])[1]||'ready')}
 }
 </script>
