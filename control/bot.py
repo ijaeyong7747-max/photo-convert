@@ -159,7 +159,7 @@ class Bot:
             if h and h != s.d.get('applied'): gcube('update', C['ser'], '-f', str(y), '-y'); s.d['applied'] = h  # 꺼져 있을 때만 바꿀 수 있다
             gcube('start', C['ser'], '--no-watch')
         s.d.update(mode='opening', t=time.time(), on=time.time(), url='', ready=False, nag=False)
-        s.say(f"서버를 켭니다. 화면이 열리면 링크를 보내겠습니다.\n장비 준비에 15~20분 걸리고, 화면이 열린 때부터 시간당 {C['price']:,}P가 나갑니다.")
+        s.say(f"서버를 켭니다. 화면이 열리면 링크를 보내겠습니다.\n장비 준비에 15~20분 걸리고, 화면이 열리기 몇 분 전부터 시간당 {C['price']:,}P가 나갑니다.")
     def stop(s):
         ui = s.page.alive()
         if ui: s.page.close(); s.d['ui'] = ''; s.say('웹 화면을 껐습니다.')
