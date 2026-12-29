@@ -1,6 +1,6 @@
 <title>사진 변환</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="claude:search" content="휴대폰 크기의 사진 변환 도구 화면. 사진 한 장을 고르고 변환을 누르면, 사진이 물감처럼 풀려 흐르거나 입자로 흩어졌다가, 진행률에 맞춰 다시 모인다. 원본과 결과를 번갈아 보고 저장한다. Mobile image converter UI with a random paint-flow or particle progress effect.">
+<meta name="claude:search" content="휴대폰 크기의 사진 변환 도구 화면. 사진 한 장을 고르고 변환을 누르면, 사진이 흐려지고 그 위로 촘촘한 무늬가 흰빛으로 은은하게 빛나다가, 끝나면 결과가 선명해진다. 원본과 결과를 번갈아 보고 저장한다. Mobile image converter UI with a softly glowing white pattern over the blurred photo while it works.">
 <style>
 :root{color-scheme:dark;--out:#1d1d1e;--bg:#0f0f10;--ink:#f4f4f2;--sub:#9c9c9e;--field:#212123;--line:#303032;--bad:#ff8a7d;padding:0!important;background:var(--bg)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -26,6 +26,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-ev
 .slot{min-height:2.875rem;margin-bottom:.875rem;display:flex;align-items:center;font-size:1.0625rem;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
 .slot p{margin:0}
 .info{flex:1;display:flex;align-items:center;justify-content:space-between;gap:.75rem;animation:in .24s ease-out}.info:empty{display:none}
+/* 지금 도는 단계 이름: 사진 바로 밑에 붙는다(--gap = 사진 아래 빈 자리). 회색 글자 위로 밝은 띠가 2초에 한 번 지나간다 */
+.step{position:relative;top:calc(var(--gap,0px)*-1 - .75rem);width:fit-content;max-width:100%;font-size:1rem;font-weight:400;letter-spacing:0;white-space:nowrap;color:transparent;-webkit-text-fill-color:transparent;background:linear-gradient(100deg,transparent calc(50% - 3.5em),#fff 50%,transparent calc(50% + 3.5em)) 100% 0/250% 100% no-repeat,linear-gradient(#85858a,#85858a);-webkit-background-clip:text;background-clip:text;animation:shine 2s linear infinite}
+@keyframes shine{to{background-position:0 0,0 0}}
 .info.tall{flex-direction:column;align-items:stretch}
 @keyframes in{from{opacity:0}}
 .txt{height:2.875rem;padding:0 1rem;border-radius:.75rem;background:#38383b;font-size:.9375rem;font-weight:600}.txt:active{opacity:.7}
@@ -57,7 +60,7 @@ body{flex-direction:column;gap:0;background:var(--bg)}
 .phone{padding-top:env(safe-area-inset-top,0px)}.has-demo .phone{padding-top:0}
 .demo{order:-1;width:100%;flex-direction:row;align-items:center;gap:.5rem;background:#2b2b2d;padding:calc(.25rem + env(safe-area-inset-top,0px)) .75rem .25rem}
 .demo label{flex:1;font-size:0}.demo select,.demo button{margin:0;height:2.25rem;border:0;background:#3a3a3d;font-size:1rem;padding:0 .5rem}.demo button{width:auto;font-size:.875rem;padding:0 .75rem}.demo p{display:none}.demo label::after{bottom:.9375rem;right:.75rem}}
-@media(prefers-reduced-motion:reduce){.info,.lay b,.lay em{animation:none}.seg::before,.toast,.act{transition:none}}
+@media(prefers-reduced-motion:reduce){.info,.lay b,.lay em,.step{animation:none}.seg::before,.toast,.act{transition:none}}
 </style>
 
 <main class="phone" id="phone">
@@ -73,61 +76,50 @@ body{flex-direction:column;gap:0;background:var(--bg)}
 const $=i=>document.getElementById(i),DEMO=window.DEMO||null,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),wait=ms=>new Promise(r=>setTimeout(r,ms)),clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
-/* ───────── 사진 화면: 기다리는 효과는 물감과 입자 두 가지. 변환할 때마다 하나만 무작위로 나온다 ─────────
+/* ───────── 사진 화면: 기다리는 동안 사진이 흐려지고, 받은 패턴 두 장 중 하나가 흰빛으로 빛난다 ─────────
    d 흐려진 정도(0 선명, 1 흐림) · o 선명한 부분의 넓이(진행률) · c 원본(0)/결과(1) · s 불투명도 · n 표시 숫자 · b 단추가 채워진 정도 · z,zx,zy 확대 */
 const VS='#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FS=`#version 300 es
 precision highp float;precision highp sampler2D;
-uniform vec2 R;uniform vec4 B;uniform vec3 Z;uniform float D,O,C,S,RAD,T,G;uniform int M;uniform sampler2D A,A2,K,K2;out vec4 o;
+uniform vec2 R;uniform vec4 B;uniform vec3 Z;uniform float D,O,C,S,RAD,T,G;uniform int M;uniform sampler2D A,A2,K,K2,W,H;out vec4 o;
 float box(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 vec3 lin(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
 vec3 enc(vec3 c){return mix(c*12.92,1.055*pow(max(c,vec3(0)),vec3(1./2.4))-.055,step(.0031308,c));}
-/* 둥근 조리개 모양으로 48곳을 모아 흐린다. 밝은 곳은 실제 렌즈처럼 조금 더 번진다. */
+/* 둥근 조리개 모양으로 24곳을 모아 흐린다. 밝은 곳은 실제 렌즈처럼 조금 더 번진다. */
 vec3 lens(sampler2D t,vec2 u,float r,float asp){
  float w0=float(textureSize(t,0).x),L=max(0.,log2(r*w0*.8)),W=0.;vec3 s=vec3(0);
- for(int i=0;i<48;i++){float k=sqrt((float(i)+.5)/48.),a=float(i)*2.399963;
+ for(int i=0;i<24;i++){float k=sqrt((float(i)+.5)/24.),a=float(i)*2.399963;
   vec3 c=textureLod(t,clamp(u+k*r*vec2(cos(a),sin(a)*asp),.001,.999),L).rgb;
   float w=(1.-.45*k*k)*(1.+1.6*smoothstep(.3,1.,max(c.r,max(c.g,c.b))));s+=c*w;W+=w;}
  return s/W;}
 /* 확대 단계를 직접 정한다. 자동에 맡기면 선명/흐림 경계에 가는 선이 생긴다. */
 vec3 at(sampler2D t,vec2 u){return textureLod(t,u,max(0.,log2(float(textureSize(t,0).x)/(B.z*Z.z)))).rgb;}
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-vec2 rnd(ivec2 i){uvec2 g=uvec2(i+32768);g=g*1664525u+1013904223u;g.x+=g.y*1664525u;g.y+=g.x*1664525u;g^=g>>16u;g.x+=g.y*1664525u;g.y+=g.x*1664525u;g^=g>>16u;return vec2(g>>8u)/16777216.;}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.7;a*=.5;}return s/.9375;}
-/* 물처럼 한쪽이 밀리면 옆이 따라 도는 흐름(벌어지거나 뭉치지 않는다) */
-vec2 wv(vec2 p,vec2 k,float a){return vec2(k.y,-k.x)*cos(dot(k,p)+a)/length(k);}
-vec2 flow(vec2 p,float t){return (wv(p,vec2(1.7,1.2),t*.9)+.8*wv(p,vec2(-1.3,2.3),1.7-t*.7)+.5*wv(p,vec2(3.1,-1.1),4.1+t*1.1)+.35*wv(p,vec2(1.,3.6),2.6-t))*.42;}
 /* 사진 한 점(빛의 양 기준). r = 흐린 반지름 */
 vec3 pic(vec2 u,float r){float one=1./B.z,asp=B.z/B.w;
  vec3 x=vec3(0),y=vec3(0);float f=smoothstep(.5*one,2.2*one,r);
  if(C<1.){x=lin(at(A,u));if(f>0.)x=mix(x,lens(A2,u,r,asp),f);}
  if(C>0.){y=lin(at(K,u));if(f>0.)y=mix(y,lens(K2,u,r,asp),f);}
  return mix(x,y,C);}
-/* 불규칙한 알갱이 바닥. 돌려주는 값: 알갱이 중심(격자 단위), 알갱이마다 다른 수 */
-vec4 grain(vec2 x){ivec2 n=ivec2(floor(x));vec2 f=fract(x);float d=9.;vec4 r=vec4(0);
- for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 a=rnd(n+ivec2(i,j)),k=vec2(i,j)+.12+.76*a-f;float e=dot(k,k);if(e<d){d=e;r=vec4(x+k,rnd(n+ivec2(i,j)+977));}}return r;}
-vec3 sat(vec3 c,float k){float g=dot(c,vec3(.2126,.7152,.0722));return max(vec3(0),mix(vec3(g),c,k));}
 void main(){
  vec2 px=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),q=(px-B.xy)/B.zw;
  float m=(1.-smoothstep(-.75,.75,box(px-B.xy-B.zw*.5,B.zw*.5,RAD)))*S;
  if(m<=0.){o=vec4(0);return;}
  q=clamp(q,vec2(0),vec2(1));vec2 u=Z.xy+(q-.5)/Z.z,p=(q-.5)*B.zw/(.5*length(B.zw)),toU=.5*length(B.zw)/B.zw;vec3 c;
- float a=D*(1.-O),w=a*a*a*(1.6-.6*a);
- if(a<=0.)c=pic(u,0.);
- else if(M==0){  /* 물감: 색이 풀려 흐르다가 다시 모인다 */
-  vec2 f=flow(p*1.15,T*.42);f=.45*f+.55*flow(p*1.5+f*1.3,T*.33+3.);
-  vec2 v=u+f*toU*.8*w;v=1.-abs(1.-abs(v));c=sat(pic(v,.05*pow(a,1.15)),1.+.45*a);}
- else{  /* 입자: 알갱이로 흩어졌다가 제자리로 돌아온다 */
-  float g1=max(1.15,G),k=D*(1.-clamp(O*1.5-.5*fbm(p*1.2+vec2(T*.06,T*.04)),0.,1.)),t=min(1.,k*3.);
-  vec4 g=grain((px-B.xy)/g1);float an=g.z*6.2832+T*(g.w-.5)*.9;
-  vec2 v=u+(g.xy*g1-(px-B.xy))/B.zw*smoothstep(0.,.12,k)+toU*vec2(cos(an),sin(an))*sqrt(g.w)*.13*k*sqrt(k);v=1.-abs(1.-abs(v));
-  c=mix(pic(v,0.),mix(textureLod(A2,v,5.2*t).rgb,textureLod(K2,v,5.2*t).rgb,C),.9*t);
-  float b=rnd(ivec2(g.zw*8191.)).x;c*=1.+t*(.6*(b-.5)+.35*smoothstep(.965,1.,b));}  /* 모래처럼: 이웃끼리 색은 비슷하고 밝기만 조금씩 다르다 */
+ /* 빛은 비스듬히 천천히 지나가고, 끝날 때는 같은 방향으로 걷히며 선명해진다 */
+ float s=dot(p,vec2(.8,.6)),k=D*(1.-clamp(O*1.45-.45*(.5+.5*s),0.,1.));c=pic(u,.045*k);
+ if(k>0.){
+  float l=.5+.5*cos(s*2.5-T*1.75+.55*sin(p.y*2.3-p.x*1.1+T*.4)),b=.5+.5*sin(q.x*19.+q.y*27.-T*1.5);l=l*l*(3.-2.*l);
+  vec2 e=vec2(M==0?0.:.5,0),v=vec2(clamp(q.x,.004,.996)*.5,q.y)+e;
+  float w=smoothstep(.22,1.,texture(W,(px-B.xy)/G).r),g=textureLod(H,v,0.).r,hz=textureLod(H,vec2(clamp(q.x,.06,.94)*.5,q.y)+e,4.).r;
+  c*=mix(1.,.5,k);
+  c=mix(c,vec3(1),k*min(.94,w*(.07+.62*l)+.02*l+g*(.3+.62*b)+hz*(.4+1.5*b)));}
  c=enc(c)+(h(px)+h(px+17.)-1.)/255.*min(1.,D*(1.-O)*40.);
  o=vec4(c*m,m);}`;
 /* 이름 · 변환이 100%에 닿았을 때 가라앉은 정도(나머지는 결과가 나오는 순간에 가라앉는다) */
-const FX=[['물감',.46],['입자',.55]],grainPx=.4;let fx=Math.random()<.5?0:1,bag=[],want=null;
+const FX=[['패턴 1',.34],['패턴 2',.34]],cell=8;let fx=Math.random()<.5?0:1,bag=[],want=null;
+/* 받은 패턴 그림에서 뽑은 것. WEAVE: 두 장에 똑같이 되풀이되는 16x16 무늬 조각, SPOTS: 밝은 얼룩(왼쪽 반 = 1번, 오른쪽 반 = 2번) */
+const WEAVE='NK4mGwkGGU8hMRgaLolELC0yFxgQFDySLAg4xC860tg0KQYPDgUZQCILNfBYFk1Gw9wdBy0bOMAvACbef0WnKCs1HAgnVVzhgjAQTT46xk4yAhMaUUKMU974Liu8KlDrNQIFMpxE2lA1jjYnkDUz3C4SExlKPe7tQjUuD0vVRzqcNV5khYZa+uXP4DAp3V9LdTdql3C+TNhkW/Z6MDEsLaSXukE60V3AMx+EW4s9tG09Rv+cRMJOiDQfcCpQWvPmKiD/6itHRdc8FyccvcFDg+FuzU8wOTm2OjMWOl02Rez+3M1Iq7w5QS5qNMLHJ8T/O1hAbT4xM41InzA+iUEyOQ==',SPOTS='data:image/webp;base64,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';
 /* 두 가지를 섞어 담고 하나씩 꺼낸다. 무작위지만 같은 효과가 세 번 이어지지는 않는다 */
 const draw=()=>{if(!bag.length)bag=Math.random()<.5?[0,1]:[1,0];return bag.pop()};
 const E={d:0,o:0,c:0,s:0,n:0,b:1,zx:.5,zy:.5,z:1},cv=$('cv'),stage=$('stage');
@@ -138,8 +130,12 @@ if(gl){
   try{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
     const a=gl.getAttribLocation(p,'p');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
-    for(const k of 'R B Z D O C S RAD T G M A A2 K K2'.split(' '))U[k]=gl.getUniformLocation(p,k);
+    for(const k of 'R B Z D O C S RAD T G M A A2 K K2 W H'.split(' '))U[k]=gl.getUniformLocation(p,k);
     ['A','A2','K','K2'].forEach((k,i)=>{tex[k]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[k]);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));gl.uniform1i(U[k],i)});
+    const pat=wrap=>{gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap)},slot=(k,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,tex[k]=gl.createTexture());gl.uniform1i(U[k],i)};
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);slot('W',4);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,16,16,0,gl.RED,gl.UNSIGNED_BYTE,Uint8Array.from(atob(WEAVE),c=>c.charCodeAt(0)));pat(gl.REPEAT);
+    slot('H',5);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,1,1,0,gl.RED,gl.UNSIGNED_BYTE,new Uint8Array(1));
+    const m=new Image;m.onload=()=>{gl.activeTexture(gl.TEXTURE5);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m);pat(gl.CLAMP_TO_EDGE);dirty=true};m.src=SPOTS;
   }catch(e){console.error(e);gl=null}
 }
 if(!gl)cv.hidden=true;
@@ -149,9 +145,9 @@ function upload(k,im){dirty=true;if(!gl){$('flat').src=im.src;$('flat').hidden=f
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)};
   const W=im.naturalWidth,H=im.naturalHeight,m=Math.min(1,2048/Math.max(W,H)),i=k==='A'?0:2;
   put(i,Math.round(W*m),Math.round(H*m),gl.RGBA);put(i+1,H>W*1.4?512:1024,W>H*1.4?512:1024,gl.SRGB8_ALPHA8)}
-function fit(){DPR=Math.min(maxDPR,fx?3:2,devicePixelRatio||1);const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+function fit(){DPR=Math.min(maxDPR,3,devicePixelRatio||1);const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
   const cw=Math.round(W*DPR),ch=Math.round(H*DPR);if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
-  let w=W,h=H;if(ratio){w=Math.min(W,H*ratio);h=w/ratio}rect=[(W-w)/2,(H-h)/2,w,h];dirty=true}
+  let w=W,h=H;if(ratio){w=Math.min(W,H*ratio);h=w/ratio}rect=[(W-w)/2,(H-h)/2,w,h];$('phone').style.setProperty('--gap',(H-h)/2+'px');dirty=true}
 /* 모든 움직임은 같은 용수철(튕김 없음) 하나로 움직인다. 목표가 바뀌어도 속도가 이어져서 끊기지 않는다. w가 클수록 빠르다. */
 function to(k,v,w=6){return new Promise(res=>{const a=sp.get(k);if(a)a.res();sp.set(k,{v:a?a.v:0,to:v,w:calm?w*3:w,res})})}
 const set=o=>{for(const k in o){const a=sp.get(k);if(a)a.res();sp.delete(k);E[k]=o[k]}dirty=true};
@@ -160,13 +156,13 @@ function frame(now){requestAnimationFrame(frame);const dt=clamp((now-last)/1000,
     if(Math.abs(E[k]-a.to)<.0008&&Math.abs(a.v)<.004){E[k]=a.to;sp.delete(k);a.res()}}
   /* 느린 기기에서는 해상도를 낮춰 움직임을 지킨다 */
   if(wander!==null&&maxDPR>1.2&&!document.hidden){slow=dt>.04?slow+1:Math.max(0,slow-.5);if(slow>24){slow=0;maxDPR=maxDPR>2?2:1.2;fit()}}
-  if(tick)tick();
+  if(tick)tick();say.step(now);
   const p=st==='work'?Math.max(E.n/100,E.b):E.b;if(p!==bar){bar=p;$('act').style.setProperty('--p',clamp(p,0,1).toFixed(4))}
   if(wander!==null){if(!calm)wander+=dt;dirty=dirty||!calm}
   if(document.hidden||!dirty)return;dirty=false;
   if(!gl){const f=$('flat');f.style.opacity=E.s;f.style.filter=E.d>.01?'blur('+(E.d*(1-E.o)*1.1).toFixed(3)+'rem)':'';return}
   gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(E.s<.002)return;
-    gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,wander||0);gl.uniform1f(U.G,grainPx*DPR);gl.uniform1i(U.M,fx);gl.uniform4f(U.B,...rect.map(v=>v*DPR));gl.uniform3f(U.Z,E.zx,E.zy,E.z);
+    gl.uniform2f(U.R,cv.width,cv.height);gl.uniform1f(U.T,wander||0);gl.uniform1f(U.G,Math.max(8,Math.round(cell*DPR)));gl.uniform1i(U.M,fx);gl.uniform4f(U.B,...rect.map(v=>v*DPR));gl.uniform3f(U.Z,E.zx,E.zy,E.z);
   gl.uniform1f(U.D,clamp(E.d,0,1));gl.uniform1f(U.O,E.o);gl.uniform1f(U.C,clamp(E.c,0,1));gl.uniform1f(U.S,clamp(E.s,0,1));gl.uniform1f(U.RAD,0);gl.drawArrays(gl.TRIANGLES,0,3)}
 new ResizeObserver(fit).observe(stage);
 
@@ -183,8 +179,9 @@ const real={
       if(j.state==='error')throw new Fail(j.error||'변환하지 못했습니다.');if(j.state==='done'){on({pct:100,stage:'완성',eta:0});const blob=await(await call('api/jobs/'+id+'/result')).blob();return {url:URL.createObjectURL(blob),blob,sec:j.sec}}on(j)}},
   cancel:()=>{const id=real.id;real.id=null;if(id)call('api/jobs/'+id,{method:'DELETE'}).catch(()=>{})}};
 const demo={run:0,own:null,up:0,state:async()=>{const t=demo.up?(performance.now()-demo.up)/14000:1;return t>=1?{ready:true}:{ready:false,pct:t*100,eta:Math.round(260*(1-t))}},
-  convert:async(file,text,on)=>{const me=++demo.run,T=13;let s=performance.now(),lead=0;if(prep)for(lead=60;;){await wait(150);if(demo.run!==me)return null;const j=await demo.state();if(j.ready)break;on({pct:.6*j.pct,stage:'서버 준비 중',eta:j.eta+20})}s=performance.now();const at=[[0,0,'사진 올리는 중'],[.7,4,'사진 읽는 중'],[2.6,16,'다시 그리는 중'],[4.4,31,''],[4.7,33,''],[6.2,46,''],[6.5,48,''],[8,61,''],[8.3,63,''],[9.9,76,'마무리하는 중'],[13,100,'']];
-    for(;;){await wait(120);if(demo.run!==me)return null;const t=(performance.now()-s)/1000;if(t>=T)break;let i=at.findIndex(a=>a[0]>t);const a=at[i-1],b=at[i];let st='';for(const x of at)if(x[0]<=t&&x[2])st=x[2];on({pct:lead+(1-lead/100)*(a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])),stage:st,eta:Math.ceil(T-t)})}
+  convert:async(file,text,on)=>{const me=++demo.run,T=13;let s=performance.now(),lead=0;if(prep)for(lead=60;;){await wait(150);if(demo.run!==me)return null;const j=await demo.state();if(j.ready)break;on({pct:.6*j.pct,stage:j.pct<86?'모델 내려받는 중':'변환 프로그램 켜는 중',eta:j.eta+20})}s=performance.now();const at=[[0,0],[.7,4],[2.6,16],[4.4,31],[4.7,33],[6.2,46],[6.5,48],[8,61],[8.3,63],[9.9,76],[13,100]],
+      say=[[0,'사진 올리는 중'],[.6,'사진 불러오는 중'],[.9,'사진 크기 확인하는 중'],[1.2,'변환 세기 정하는 중'],[1.6,'윤곽선 찾는 중'],[2.1,'윤곽선 맞추는 중'],[2.5,'지시문 읽는 중'],[3.1,'사진 분석하는 중'],[3.8,'사진 다시 그리는 중 1/4'],[5.2,'사진 다시 그리는 중 2/4'],[6.6,'사진 다시 그리는 중 3/4'],[8,'사진 다시 그리는 중 4/4'],[9.4,'이미지로 바꾸는 중'],[10.1,'원본 크기로 맞추는 중'],[10.6,'얼굴 찾는 중'],[11.2,'세부 다듬는 중'],[11.9,'다듬은 부분 합치는 중'],[12.4,'결과 저장하는 중']];
+    for(;;){await wait(120);if(demo.run!==me)return null;const t=(performance.now()-s)/1000;if(t>=T)break;let i=at.findIndex(a=>a[0]>t);const a=at[i-1],b=at[i];const names=[];for(const x of say)if(x[0]<=t){const k=x[1].replace(/ \d.*$/,'');if(names.length&&names[names.length-1].startsWith(k))names[names.length-1]=x[1];else names.push(x[1])}on({pct:lead+(1-lead/100)*(a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])),steps:names,eta:Math.ceil(T-t)})}
     on({pct:100,stage:'완성',eta:0});return {url:demo.own||DEMO.photos[demo.i].after,sec:T}},
   cancel:()=>{demo.run++},i:0};
 const api=DEMO?demo:real;
@@ -196,8 +193,8 @@ let photo=null,file=null,result=null,saved=false,goal=0,busy=0;
 const text='FLYMAX'; /* 팻말 글자. 지시문에 넣지 않으면 FEXMAX처럼 깨진다 */
 const panel=$('panel'),two=q=>$('act').querySelectorAll(q),put=(q,s)=>two(q).forEach(x=>{if(x.textContent!==s)x.textContent=s});
 const act=(a,b)=>two('.lay').forEach(x=>{x.innerHTML='<b></b>'+(b==null?'':'<em></em>');x.firstChild.textContent=a});
-/* 서버가 준비 중일 때만 나오는 한 줄. 변환 중에는 남은 시간이 막대에 있으므로 뺀다 */
-let left='';const line=()=>{const x=$('srv'),s=prep&&['empty','ready','work'].includes(st)?'서버 준비 중'+(left&&st!=='work'?', '+left:''):'';x.hidden=!s;if(x.textContent!==s)x.textContent=s};
+/* 서버가 준비 중일 때만 나오는 한 줄. 변환 중에는 그 자리에 단계 이름이 나온다 */
+let left='';const line=()=>{const x=$('srv'),s=prep&&['empty','ready'].includes(st)?'서버 준비 중'+(left?', '+left:''):'';x.hidden=!s;if(x.textContent!==s)x.textContent=s};
 let toastT;const toast=s=>{$('toast').textContent=s;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),2800)};
 /* 서버가 아직 준비 중이면 prep에 진행 상황이 들어 있다. 그동안에도 사진은 올릴 수 있다 */
 let prep=null;
@@ -208,7 +205,7 @@ const V={
   boot:()=>['서버에 연결하지 못했습니다','연결 중',''],
   empty:()=>['','사진 고르기',''],
   ready:()=>['','변환','다른 사진'],
-  work:()=>['','0%','취소'],
+  work:()=>['<p class="step" id="step"></p>','0%','취소'],
   done:()=>['<div class="seg b" id="seg"><button id="sA" aria-pressed="false">원본</button><button id="sC" aria-pressed="true">결과</button></div><button class="txt" id="again">다시 변환</button>','저장','새 사진'],
   fail:m=>[esc(m),'다시 시도','다른 사진'],
   lock:m=>[(m?'<p>'+esc(m)+'</p>':'')+'<input class="t2" id="pw" type="password" autocomplete="current-password" aria-label="접속 키" placeholder="접속 키">','들어가기','']};
@@ -216,6 +213,12 @@ function show(s,m){st=s;const [h,a,r]=V[s](m),x=document.createElement('div');x.
   $('act').classList.toggle('run',s==='work');$('act').disabled=s==='work'||s==='boot';$('alt').textContent=r;$('alt').hidden=!r;dirty=true;saved=false;line();
   $('blank').classList.toggle('off',!!photo||s==='lock'||s==='boot');stage.classList.toggle('can-zoom',s==='ready'||s==='done');if(s!=='done')unzoom();if(s!=='work')document.title='사진 변환';
   if(DEMO&&$('ds'))$('ds').value=s}
+/* 지금 도는 단계 이름. 금방 끝나는 단계도 읽을 수 있게 차례로 보여 주고, 밀리면 빨리 넘긴다 */
+const say={q:[],n:0,t:0,on:'',
+  reset(){this.q=[];this.n=0;this.t=0;this.on=''},
+  hear(j){if(j.steps&&j.steps.length){const a=j.steps,i=this.n;if(a.length>i)this.q.push(...a.slice(i));else if(!this.q.length)this.now(a[a.length-1]);else this.q[this.q.length-1]=a[a.length-1];this.n=a.length}else if(j.stage&&!this.n&&this.q[0]!==j.stage)this.q=[j.stage]},
+  now(s){const x=$('step');if(!x||s===this.on)return;const same=s.replace(/ \d+\/\d+$/,'')===this.on.replace(/ \d+\/\d+$/,'');this.on=s;x.textContent=s;if(!same&&!calm&&x.animate)x.parentNode.animate([{opacity:0,transform:'translateY(.25rem)'},{opacity:1,transform:'none'}],{duration:160,easing:'ease-out'})},
+  step(t){if(st==='work'&&this.q.length&&t>=this.t){this.now(this.q.shift());this.t=t+clamp(1200/(this.q.length+1),150,600)}}};
 /* 막대가 있던 만큼에서 이어서 단추로 채운다 */
 const refill=()=>{set({b:clamp(bar,0,1)});to('b',1,9)};
 const load=u=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j(new Fail('열 수 없는 사진입니다. JPG나 PNG로 올려 주세요.'));i.src=u});
@@ -228,9 +231,9 @@ async function setPhoto(im,f){reset();const me=busy;if(photo)await to('s',0,18);
 /* 숫자, 막대, 선명한 부분의 넓이는 같은 값에서 나온다 */
 function meter(){goal=0;set({n:0});let g=-1;tick=()=>{if(goal!==g){g=goal;to('n',goal,goal>=100?7:2.4)}const v=Math.floor(clamp(E.n+.05,0,100))+'%';
   if(st==='work'){put('b',v);if(document.title!==v+' 사진 변환')document.title=v+' 사진 변환'}if(goal<100)E.o=FX[fx][1]*E.n/100}}
-async function convert(){reset();const me=busy;result=null;if(E.d<.05){fx=want??draw();fit()}show('work');if(wander===null)wander=0;meter();to('b',0,9);to('s',1,11);to('d',1,3.6);to('c',0,4);
+async function convert(){reset();say.reset();const me=busy;result=null;if(E.d<.05){fx=want??draw()}show('work');if(wander===null)wander=0;meter();to('b',0,9);to('s',1,11);to('d',1,3.6);to('c',0,4);
   try{
-    const r=await api.convert(file,text,j=>{if(me!==busy)return;goal=Math.max(goal,Math.min(99,j.pct));put('em',j.eta>0?about(j.eta)+' 남음':'')});
+    const r=await api.convert(file,text,j=>{if(me!==busy)return;goal=Math.max(goal,Math.min(99,j.pct));put('em',j.eta>0?about(j.eta)+' 남음':'');say.hear(j)});
     if(!r||me!==busy)return;const im=await load(r.url);if(me!==busy)return;result={im,url:r.url,blob:r.blob};
     if(E.c>0)set({c:0});upload('K',im);goal=100;put('em','');to('c',1,5);to('o',1,3);while((E.o<.92||E.n<99.9)&&me===busy)await wait(30);if(me!==busy)return;
     set({b:1});show('done');to('d',0,6).then(()=>still(me))
@@ -252,7 +255,7 @@ stage.addEventListener('pointercancel',()=>dg=null);
 
 /* 저장이 끝나면 같은 단추가 다음 사진 고르기로 바뀐다 */
 const kept=()=>{saved=true;act('다음 사진 고르기');$('alt').textContent='다시 저장'};
-async function save(){if(DEMO)return kept();
+async function save(){if(DEMO)return DEMO.bare?toast('지금은 화면만 켜져 있어 저장되지 않습니다.'):kept();
   const f=new File([result.blob],'변환_'+(file&&file.name?file.name.replace(/\.\w+$/,''):'사진')+'.png',{type:'image/png'});
   try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});
     else{const a=document.createElement('a');a.href=result.url;a.download=f.name;a.click()}kept()}catch(e){if(e.name!=='AbortError')toast('저장하지 못했습니다. 다시 눌러 주세요.')}}
@@ -269,9 +272,10 @@ addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e
 
 fit();requestAnimationFrame(frame);
 if(!DEMO)start();
+else if(DEMO.bare)empty();
 else{ /* 미리보기 전용: 서버 없이 화면만 넘겨 본다 */
   const box=document.createElement('nav'),opt=a=>a.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');box.className='demo';box.setAttribute('aria-label','미리보기 조작');document.body.classList.add('has-demo');
-  box.innerHTML='<label>볼 화면<select id="ds" aria-label="볼 화면">'+opt([['empty','첫 화면'],['ready','사진 고른 뒤'],['work','변환 중'],['done','완료'],['fail','오류'],['prep','서버 준비 중'],['lock','접속 키']])+'</select></label><label>기다리는 효과<select id="df" aria-label="기다리는 효과">'+opt([['','효과 랜덤'],['0','물감만'],['1','입자만']])+'</select></label><button id="nextP">다른 예시</button><p>서버 없이 화면만 보는 미리보기입니다. 이 줄은 실제 화면에는 나오지 않습니다.</p>';
+  box.innerHTML='<label>볼 화면<select id="ds" aria-label="볼 화면">'+opt([['empty','첫 화면'],['ready','사진 고른 뒤'],['work','변환 중'],['done','완료'],['fail','오류'],['prep','서버 준비 중'],['lock','접속 키']])+'</select></label><label>기다리는 효과<select id="df" aria-label="기다리는 효과">'+opt([['','패턴 랜덤'],['0','패턴 1'],['1','패턴 2']])+'</select></label><button id="nextP">다른 예시</button><p>서버 없이 화면만 보는 미리보기입니다. 이 줄은 실제 화면에는 나오지 않습니다.</p>';
   document.body.append(box);
   const sample=async()=>{const p=DEMO.photos[demo.i];demo.own=null;return load(p.before)};
   const go=async s=>{prep=null;demo.up=0;if(s==='prep'){reset();photo=null;demo.up=performance.now();follow(await demo.state());return empty()}if(s==='lock'){reset();photo=null;set({s:0});return lock('')}

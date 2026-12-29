@@ -254,6 +254,14 @@ BASE = json.loads((HERE / 'prompt.json').read_text(encoding='utf-8'))
 WEIGHT = {'3': 30, '605': 8, '607': 8, '401': 4, '9': 3, '8': 3, '61': 4, '592': 6}
 TOTAL = sum(WEIGHT.get(k, 1) for k in BASE)
 
+# 화면에 보여 줄 단계 이름. 워크플로의 노드 번호마다 하나씩
+STEPS = {'11': '사진 불러오는 중', '520': '사진 크기 확인하는 중', '595': '변환 세기 정하는 중', '605': '이미지 모델 불러오는 중', '608': '언어 모델 불러오는 중', '564': 'LoRA 적용하는 중',
+         '6': '모델 설정 맞추는 중', '401': '윤곽 제어 모델 불러오는 중', '12': 'VAE 불러오는 중', '551': '윤곽선 찾는 중', '552': '윤곽선 맞추는 중', '9': '지시문 읽는 중', '10': '피할 표현 읽는 중',
+         '8': '사진 분석하는 중', '3': '사진 다시 그리는 중', '61': '이미지로 바꾸는 중', '568': '원본 크기로 맞추는 중', '575': '결과 크기 확인하는 중', '576': '크기 다시 맞추는 중',
+         '516': '얼굴 찾기 모델 불러오는 중', '612': '얼굴 영역 모델 불러오는 중', '613': '얼굴 찾는 중', '606': '다듬기 모델 불러오는 중', '607': '다듬기 언어 모델 불러오는 중', '582': '다듬기 VAE 불러오는 중',
+         '583': '다듬기 지시문 읽는 중', '581': '다듬기에서 피할 표현 읽는 중', '592': '세부 다듬는 중', '574': '다듬은 부분 합치는 중', '543': '얼굴 위치 확인하는 중', '553': '얼굴 영역 나누는 중',
+         '554': '얼굴 영역 합치는 중', '541': '얼굴 부분 잘라내는 중', '545': '미리보기 만드는 중', '62': '결과 저장하는 중'}
+
 SEEDS = {k: BASE[k]['inputs']['seed'] for k in ('3', '592')}; used = set()
 
 def prompt_for(job):
@@ -273,7 +281,7 @@ def guess(job):
     return (sum(past) / len(past) if past else 40) * job['mp'] + 2
 
 async def run(job):
-    job.update(state='running', stage='사진 읽는 중', t0=time.time()); done, now = set(), None; cid = uuid.uuid4().hex
+    job.update(state='running', stage='변환 준비하는 중', steps=[], t0=time.time()); done, now = set(), None; cid = uuid.uuid4().hex
     try:
         (COMFY / 'input').mkdir(parents=True, exist_ok=True); await asyncio.to_thread(shutil.move, WAIT / (job['id'] + '.png'), COMFY / 'input' / (job['id'] + '.png'))
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=600)) as s, s.ws_connect(f'{API}/ws?clientId={cid}') as ws:
@@ -291,9 +299,11 @@ async def run(job):
                 elif k == 'executing' and v.get('prompt_id') == pid:
                     if now: done.add(now)
                     now = v.get('node'); bump()
-                    job['stage'] = '다시 그리는 중' if now == '3' else '마무리하는 중' if '3' in done else '사진 읽는 중'
+                    if now in STEPS: job['stage'] = STEPS[now]; job['steps'].append(STEPS[now])
                     if now is None: break
-                elif k == 'progress' and v.get('node') in BASE: bump(WEIGHT.get(v['node'], 1) * v['value'] / max(1, v['max']))
+                elif k == 'progress' and v.get('node') in BASE:
+                    bump(WEIGHT.get(v['node'], 1) * v['value'] / max(1, v['max']))
+                    if v['node'] in ('3', '592') and job['steps'] and v['node'] == now: job['steps'][-1] = job['stage'] = f"{STEPS[now]} {v['value']}/{v['max']}"
                 elif k == 'execution_success': break
                 elif k == 'execution_interrupted': raise asyncio.CancelledError
                 elif k == 'execution_error':
@@ -361,10 +371,10 @@ def find(req):
     if not j: raise web.HTTPNotFound(text='{"error":"없는 작업입니다."}', content_type='application/json')
     return j
 async def job(req):
-    j = find(req); r = {k: j[k] for k in ('state', 'pct', 'stage', 'error', 'sec') if k in j}
+    j = find(req); r = {k: j[k] for k in ('state', 'pct', 'stage', 'steps', 'error', 'sec') if k in j}
     r['eta'] = max(1, round(guess(j) - (time.time() - j['t0']))) if j['state'] == 'running' else None
     if j['early']:
-        if j['state'] == 'queued': r.update(pct=LEAD * boot['pct'] / 100, stage='서버 준비 중' if not boot['ready'] else j['stage'], eta=round(boot['eta'] + guess(j)) if boot['eta'] is not None else None)
+        if j['state'] == 'queued': r.update(pct=LEAD * boot['pct'] / 100, stage=boot['stage'] if not boot['ready'] else j['stage'], eta=round(boot['eta'] + guess(j)) if boot['eta'] is not None else None)
         else: r['pct'] = LEAD + (100 - LEAD) * r['pct'] / 100
     r['pct'] = round(r['pct'], 1)
     return web.json_response(r)

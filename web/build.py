@@ -1,4 +1,4 @@
-"""app.html 하나로 두 화면을 만든다: index.html(실제 서버용), preview.html(서버 없이 보는 미리보기)"""
+"""app.html 하나로 화면을 만든다: index.html(실제 서버용), ui.html(GPU 없이 화면만), preview.html(서버 없이 보는 미리보기)"""
 import base64, json, pathlib
 here = pathlib.Path(__file__).parent
 src = (here / 'app.html').read_text(encoding='utf-8')
@@ -15,4 +15,5 @@ wrap = lambda b: ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
 demo = f'<script>window.DEMO={json.dumps({"photos": photos})}</script>'
 (here / 'preview.html').write_text(wrap(body.replace(mark, demo)), encoding='utf-8')
 (here / 'artifact.html').write_text(src.replace(mark, demo), encoding='utf-8')
-print({p: (here / p).stat().st_size for p in ('index.html', 'preview.html', 'artifact.html')})
+(here / 'ui.html').write_text(wrap(body.replace(mark, '<script>window.DEMO={bare:true,photos:[]}</script>')), encoding='utf-8')  # GPU 서버 없이 화면만 켤 때
+print({p: (here / p).stat().st_size for p in ('index.html', 'ui.html', 'preview.html', 'artifact.html')})
